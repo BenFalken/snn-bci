@@ -1,7 +1,7 @@
 #!/bin/bash
 #SBATCH -p batch
 #SBATCH --time=6:00:00
-#SBATCH --mem=16G
+#SBATCH --mem=48G
 #SBATCH --cpus-per-task=4
 #SBATCH -J JENKINS_SOFT_REFIT
 #SBATCH -o jenkins_soft_refit_%j.out
@@ -12,10 +12,12 @@
 source "${SLURM_SUBMIT_DIR:-.}/snnbci_env.sh"
 set -eo pipefail
 cd "${SLURM_SUBMIT_DIR:-.}"
+# 2026-11-28: 4 sessions in parallel OOM-killed two at 16G (9711665); 48G, and ONLY= to rerun some.
 DR="${DATA_ROOT:-$SNNBCI_OSCAR_MOTOR_DATA}"; O="$DR/motor_val_jenkins_soft"; D=per_session_delay_soft_binarized_val
 mkdir -p "$O/$D" "$O/refit"
 while read -r subj S k; do
   [ "$subj" = jenkins_m1 ] || continue
+  [ -z "$ONLY" ] || [[ " $ONLY " == *" ${S:16:8} "* ]] || continue   # ONLY="20090916 20090918": rerun those
   rsync -a "$DR/snn_checkpoints/hkm/jenkins_m1/$D/$S" "$O/$D/"
   python3 -W ignore chip/jenkins_refit.py --session "$DR/snn_datasets/hkm/jenkins_m1/mua/$S" \
       --ckpt "$O/$D/$S/best_model_weights.pth" --scalers motor/snn_training/velocity_scalers.json --scale "$k" \
