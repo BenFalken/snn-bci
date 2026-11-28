@@ -62,3 +62,17 @@ for t in 0 1 2 3 4 5 6; do
     echo "$name: no epochs yet"
   fi
 done
+echo; echo "== speech round 24 (thermometer input) vs S3 and FL, test PER at the same epoch (FL final 0.3452)"
+FLF=$(ls -t $(grep -l "speck_r23/FL_continuous" "$L"/SNN_RUN_*_4.out 2>/dev/null) 2>/dev/null | head -1)
+for r in "TH01_thermo_0_1|TH01 thermometer z>=0,1" "TH0515_thermo_05_15|TH0515 thermometer z>=0.5,1.5" "LT0_binary_z0|LT0 binary z>=0"; do
+  run=${r%%|*}; name=${r#*|}
+  f=$(ls -t $(grep -l "speck_r24/$run" "$L"/SNN_RUN_*.out 2>/dev/null) 2>/dev/null | head -1)
+  [ -n "$f" ] || { echo "$name: not submitted / no log"; continue; }
+  n=$(per "$f" | wc -l)
+  if [ "$n" -gt 0 ]; then
+    sec=$(grep -o "Epoch [0-9]*/96 ([0-9.]*s)" "$f" | tail -1 | grep -o "([0-9.]*" | tr -d '(')
+    echo "$name: epoch $n PER $(per "$f" | tail -1) (${sec}s/epoch) | S3 at $n: $(per "$L/SNN_RUN_9583732_2.out" | sed -n "${n}p") | FL at $n: $(per "${FLF:-/dev/null}" | sed -n "${n}p")"
+  else
+    echo "$name: no epochs yet"
+  fi
+done

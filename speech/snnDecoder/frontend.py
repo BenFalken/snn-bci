@@ -44,7 +44,7 @@ from typing import List, Optional
 import torch
 import torch.nn as nn
 
-ENCODINGS = ('none', 'ternary', 'delta', 'sigma_delta', 'binary', 'levels', 'counts', 'onoff', 'offset')
+ENCODINGS = ('none', 'ternary', 'delta', 'sigma_delta', 'binary', 'levels', 'counts', 'onoff', 'offset', 'thresholds')
 
 
 class EventEncoder(nn.Module):
@@ -60,9 +60,12 @@ class EventEncoder(nn.Module):
         # 'levels': one on/off line per channel and level (a thermometer code): line l is on when the feature is
         # at or above levels[l], so a channel's value reaches the chip as how many of its lines are on, with no
         # sub-steps. The lines are laid out level by level (all channels at levels[0], then levels[1], ...)
-        if mode == 'levels' and not levels:
-            raise ValueError("input_encoding 'levels' needs encoding_levels")
-        self.levels = [float(v) for v in levels] if mode == 'levels' else None
+        # 'thresholds' (2026-11-28): the same thermometer code at any levels, negative or zero too (line l on when
+        # the z-scored feature >= levels[l]; one level = binary at that threshold), with S3's surrogate slope
+        # (1 / threshold per line), at most one event per line per bin
+        if mode in ('levels', 'thresholds') and not levels:
+            raise ValueError(f"input_encoding '{mode}' needs encoding_levels")
+        self.levels = [float(v) for v in levels] if mode in ('levels', 'thresholds') else None
 
     @property
     def n_lines(self) -> int:
@@ -83,6 +86,13 @@ class EventEncoder(nn.Module):
     def step(self, x: torch.Tensor, state: Optional[torch.Tensor]):
         """One bin x (N, C) -> (events (N, C), new state). state: the delta encoder's last sent level or the
         sigma-delta encoder's residual, in threshold units."""
+        if self.mode == 'thresholds':                          # on at x >= v, straight through at slope 1/threshold
+            out = []
+            for v in self.levels:
+                u = 1.0 + (x - v) / self.threshold
+                q = torch.clamp(torch.floor(u.detach()), 0, 1)
+                out.append(u + (q - u).detach())
+            return torch.cat(out, -1), state
         if self.mode == 'levels':                              # straight through per line, as 'binary'
             out = []
             for v in self.levels:
@@ -122,7 +132,7 @@ class EventEncoder(nn.Module):
         """(N, T, C) -> signed event counts (N, T, C)."""
         if not self.active:
             return x
-        if self.mode in ('ternary', 'binary', 'levels', 'counts', 'offset'):
+        if self.mode in ('ternary', 'binary', 'levels', 'counts', 'offset', 'thresholds'):
             return self.step(x, None)[0]
         state = self.init_state(x.shape[0], x.shape[2], x.device)
         out = []

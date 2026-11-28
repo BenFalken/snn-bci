@@ -92,6 +92,7 @@ class SNN_Native(nn.Module):
         encoding_max: int = 3,
         encoding_levels: Optional[List[float]] = None,
         encoding_offset: float = 3.0,
+        input_bias_events: int = 0,
         input_delays=None,
         input_traces=None,
         output_stride: int = 1,
@@ -274,6 +275,25 @@ class SNN_Native(nn.Module):
             raise ValueError('out_stages must be >= 1')
         self.tbptt = int(tbptt) * self.input_substeps
         self._stream = None
+        # input_bias_events E > 0 (2026-11-28, for --input-encoding offset): one always-on input line per layer-1
+        # neuron's chain, sending E events every step, its learned weight per neuron = a bias on the chip (repeated
+        # events on one line). Initialised to cancel the drive of a feature at its mean (offset / threshold events
+        # on every line), so the network starts as the binary one does, from the varying part of its input.
+        self.input_bias_events = int(input_bias_events)
+        self.in_bias = None
+        if self.input_bias_events > 0:
+            self.in_bias = nn.Parameter(torch.zeros(hidden_dims[0]))
+            self.reset_input_bias()
+
+    @torch.no_grad()
+    def reset_input_bias(self):
+        """Set the always-on lines' weights to cancel layer 1's current from every line at the mean's events."""
+        n = self.n_in * self.encoder.n_lines
+        level = self.encoder.offset / self.encoder.threshold if self.encoder.mode == 'offset' else 0.0
+        T = max(self.memory.delays or [0]) + 2 if self.memory.delays else 2
+        u = torch.full((1, T, n), level)
+        c = self._drive0(self.memory.trace(self.memory.delay(u)))[0, -1]
+        self.in_bias.copy_(-c / self.input_bias_events)
 
     def _mask_branches(self, n_in: int, hidden_dims: List[int]):
         import torch.nn.utils.parametrize as P
@@ -471,6 +491,8 @@ class SNN_Native(nn.Module):
             self.input_event_slots = float(n_valid) * u.shape[2]
         pre = self.memory.delay(u)                              # + delayed copies
         drive0 = self._drive0(self.memory.trace(pre))          # + filtered copies: first layer's input current
+        if self.in_bias is not None:                           # the always-on lines: E events x their weight
+            drive0 = drive0 + self.input_bias_events * self.in_bias
         states = [layer.init_state(N, x.device) for layer in self.layers]
         out_v = torch.zeros(self.out_stages, N, self.n_classes, device=x.device)
         spikes = [[] for _ in self.layers]
