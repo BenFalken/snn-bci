@@ -128,6 +128,9 @@ def main():
             fig_four.use(exp, fid, combined=False)
             # cost panels: the decoders themselves (speech's 5-gram, a host-side beam search, is not timed or counted)
             decs = list(dict.fromkeys(d.removesuffix("_lm") for d in fig_final.SETS[exp][0]))
+            if data is not None:                                    # only decoders that were benchmarked
+                have = set(data[data.experiment == fig_four.SPEC[exp][6]].decoder)
+                decs = [d for d in decs if d in have]
             fig_final.SETS[exp] = (decs,) + tuple(fig_final.SETS[exp][1:])
             fn(ax, exp, data, False)
         return draw
