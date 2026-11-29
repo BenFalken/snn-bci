@@ -236,10 +236,10 @@ def panel_gains(ax):
         # (FT1 until then: N 0.6292 / 0.6457 / 0.6461, G 0.6389 / 0.6683 / 0.6585)
         ("audio, monkey N\n(real chip, 44 words)", 0.6371 / 0.6607, 0.6532 / 0.6607, C_AUDIO, True),
         ("audio, monkey G\n(real chip, 35 words)", 0.6372 / 0.6600, 0.6600 / 0.6600, C_AUDIO, True),
-        # validation-selected Jenkins networks (results_deploy_jenkins_val): mean chip RMSE, trained 64.69 and refitted
-        # 63.15, against the software network's 52.09 (test trials pooled, each from rest; this method gives 49.9 for an
-        # earlier network whose pipeline diagnosis gave 51.9, so both points sit ~4% low together; the gain is unaffected)
-        ("Jenkins M1\n(real chip, 4 sessions)", 52.09 / 64.69, 52.09 / 63.15, C_MOTOR, True),
+        # 2026-11-28, soft reset (results_jenkins_soft): mean chip RMSE, trained 57.96 and refitted 54.59, against the
+        # software network's 46.45 (test trials pooled, each from rest; the same method reproduces the hard-reset
+        # networks' 52.09). Hard reset (results_deploy_jenkins_val) until then: 64.69 / 63.15 against 52.09
+        ("Jenkins M1\n(real chip, 4 sessions)", 46.45 / 57.96, 46.45 / 54.59, C_MOTOR, True),
     ]
     for i, (lab, a, b, c, real) in enumerate(rows):
         y = len(rows) - 1 - i

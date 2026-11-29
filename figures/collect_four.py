@@ -30,7 +30,8 @@ PER_TRIAL = FINAL / "perTrialPER_final_r21s3.json"  # perTrialPER_final.json + r
 PER_TRIAL_NAMES = {"RNN": "paper_rnn", "GRU96": "gru", "LSTM96": "lstm", "LSNN": "lsnn", "SpeckR21S3": "speck_float",
                    "SpeckChipR21S3": "speck"}
 JENKINS_REFIT = FINAL / "jenkins_refit"         # the Jenkins Speck SNN's readout refitted in software (jenkins_refit.py)
-JENKINS_VAL = FINAL.parent / "results_deploy_jenkins_val"   # the validation-selected Jenkins Speck SNNs on the devkit
+from collect_final import JENKINS_CHIP as JENKINS_VAL   # the validation-selected Jenkins Speck SNNs on the devkit (soft reset
+#                                                          since 2026-11-28; hard reset: results_deploy_jenkins_val)
 # 2026-11-27: Motor (I)'s Speck SNNs are the soft-reset ones (speck_delay_soft: soft reset, membrane floor -3), which beat
 # the hard-reset ones on validation in the chip model (chip/motor_soft_compare.py: 42 of 45 sessions); devkit run of
 # speck_deploy_motor_soft.zip. The hard-reset run (results_snn_bci_laptop_final/motor/final_v3) was the final until then.

@@ -56,9 +56,11 @@ SPEECH_CHIP = SPEECH_S3 / "chip.json"
 # speck_deploy_fine_soft.zip. FT1 (hard reset; results_deploy_fine, FT1_spikes) was the audio Speck SNN until then.
 AUDIO_SPECK_CHIP = DL / "results_fine_soft" / "audio"   # devkit results: <monkey>_<TAG>_<seed>.json, preds_<monkey>_<TAG>_<seed>/
 AUDIO_SPECK_TAG = "FS3"
-# 2026-11-27: Motor (I)'s Speck SNNs are the soft-reset ones (speck_deploy_motor_soft.zip on the devkit; monkey J's are
-# still hard reset, results_deploy_jenkins_val). The hard-reset run: results_snn_bci_laptop_final/motor/final_v3.
+# 2026-11-27: Motor (I)'s Speck SNNs are the soft-reset ones (speck_deploy_motor_soft.zip on the devkit). The hard-reset
+# run: results_snn_bci_laptop_final/motor/final_v3. 2026-11-28: monkey J's too (JENKINS_CHIP: speck_deploy_jenkins_soft.zip
+# on the devkit; hard reset, results_deploy_jenkins_val, until then).
 MOTOR_SPECK = DL / "results_motor_soft/motor/final_v3_soft"
+JENKINS_CHIP = DL / "results_jenkins_soft"            # Motor (II) Speck SNNs on the devkit: <session>.json, _arrays.npz
 AUDIO_SPECK_RUN = "FS3_soft_floor3"                     # training run / calibration folder name (audio_fine_<monkey>/<RUN>_<seed>)
 
 MOTOR_NAMES = {"kf": "kf", "wf": "wf", "lstm": "lstm", "qrnn": "qrnn", "snn": "lsnn", "speck": "speck"}
@@ -164,9 +166,9 @@ def efficiency():
     a = [v for f in sorted(AUDIO_SPECK_CHIP.glob(f"*_{AUDIO_SPECK_TAG}_*.json")) for v in json.load(open(f)).values()]
     chips["audio"] = (np.mean([v["latency_output_ms"] for v in a]), np.mean([v["energy_output_uj"] for v in a]),
                       np.mean([v["power_mw"] for v in a]))
-    # 2026-11-23: Motor (II)'s validation-selected Speck SNNs on the devkit (results_deploy_jenkins_val): the chip loop's
-    # time per 4 ms step, and its mean power x that time
-    jv = [json.load(open(f)) for f in sorted((DL / "results_deploy_jenkins_val").glob("sub-Jenkins_*.json"))]
+    # Motor (II)'s validation-selected Speck SNNs on the devkit (JENKINS_CHIP): the chip loop's time per 4 ms step, and
+    # its mean power x that time
+    jv = [json.load(open(f)) for f in sorted(JENKINS_CHIP.glob("sub-Jenkins_*.json"))]
     if jv:
         ms = float(np.mean([j["ms_per_step"] for j in jv]))
         mw = float(np.mean([j["power_mw"] for j in jv]))
