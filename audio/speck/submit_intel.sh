@@ -14,7 +14,6 @@ for m in ${MONKEYS:-Neil Gomez}; do
       window_targets_test features features_counts_daynorm features_scaled_full features_4ms_counts features_4ms_counts_daynorm; do
     [ -f "$D/$f.npy" ] || { echo "$m: $D/$f.npy missing (upload incomplete): rerun intel_upload.sh on the Mac"; exit 1; }
   done
-  for r in "$SNNBCI_OSCAR_HOME/scratch/audio_intel_$m"/*/; do [ -f "$r/done" ] || rm -f "$r/train.log"; done 2>/dev/null   # failed tries
   sbatch -J AUDIO_INTEL_${m:0:1} --export=ALL,RUNS=$L,ROOT=$SNNBCI_OSCAR_HOME/scratch/audio_intel_$m,DATA=$D \
       --array="${ARRAY:-0-$((N - 1))}" audio/speck/run_array.sbatch
 done
