@@ -34,8 +34,8 @@ METRIC = {"motor1": ("cc", "velocity correlation", True), "motor2": ("cc", "velo
 EFF_ROWS = {"motor1": "motor", "motor2": "motor2", "audio": "audio", "speech": "speech"}
 DECODERS = {"motor1": ["kf", "wf", "lstm", "qrnn", "lsnn", "speck"],
             "motor2": ["kf", "wf", "lstm", "qrnn", "lsnn", "speck"],
-            "audio": ["kf", "wf", "wiener_cascade", "dense_nn", "simple_rnn", "gru", "lstm", "lsnn", "speck"],
-            "speech": ["paper_rnn", "lsnn", "speck"]}
+            "audio": ["kf", "wf", "lstm", "gru", "lsnn", "speck"],      # 2026-11-29: one decoder set in every task
+            "speech": ["lstm", "paper_rnn", "lsnn", "speck"]}            # (speech KF/WF: not benchmarked on the CPU)
 
 # parameters at the trained sizes (counted from the modules final_bench.py builds; Speck from its checkpoints)
 PARAMS = {
