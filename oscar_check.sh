@@ -76,3 +76,18 @@ for r in "TH01_thermo_0_1|TH01 thermometer z>=0,1" "TH0515_thermo_05_15|TH0515 t
     echo "$name: no epochs yet"
   fi
 done
+echo; echo "== audio round W (EXPLORATORY; runs_intel.txt): slurm state, then per run: done / last epoch / last error"
+for m in Neil Gomez; do
+  sacct -n -X --name "AUDIO_INTEL_${m:0:1}" -S now-7days -o State 2>/dev/null | sort | uniq -c \
+    | awk -v m="$m" 'BEGIN{printf "%s slurm:", m} {printf " %s %s", $1, $2} END{print ""}'
+  R=$SNNBCI_OSCAR_HOME/scratch/audio_intel_$m
+  [ -d "$R" ] || { echo "  no $R"; continue; }
+  for d in "$R"/*/; do
+    n=$(basename "$d"); f="$d/train.log"
+    if [ -f "$d/done" ]; then s="done"; else s="running/failed"; fi
+    e=$(grep "^epoch" "$f" 2>/dev/null | tail -1 | cut -c1-95)
+    err=$(grep -iE "error|Traceback|Killed" "$f" 2>/dev/null | tail -1 | cut -c1-95)
+    echo "  $n: $s | ${e:-no epochs} ${err:+| $err}"
+  done
+done
+ls -t ~/snn-bci/audio/speck/logs/AUDIO_FINAL_975*_*.out 2>/dev/null | head -1 | xargs -r tail -3 | sed 's/^/  newest .out: /'
