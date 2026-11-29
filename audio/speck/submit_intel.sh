@@ -1,8 +1,8 @@
 #!/bin/bash
 # EXPLORATORY round W (runs_intel.txt), step 2 of 3, ON OSCAR, from the repository root: one CPU array per monkey
-# (12 runs each: WL1, WL3, WLT, WS3 x 3 seeds) with run_array.sbatch. Networks go to
+# (15 runs each: WL1, WL3, WLT, WLA, WS3 x 3 seeds) with run_array.sbatch. Networks go to
 # $SNNBCI_OSCAR_HOME/scratch/audio_intel_<M>/<run>/ (best.pt, train.log, done); nothing else is touched.
-#   bash audio/speck/submit_intel.sh            (ARRAY=0-11 by default; MONKEYS="Neil Gomez")
+#   bash audio/speck/submit_intel.sh            (ARRAY=0-14 by default; MONKEYS="Neil Gomez")
 source "$(cd "$(dirname "$0")" && pwd)/../../snnbci_env.sh"
 set -eo pipefail
 mkdir -p audio/speck/logs

@@ -10,6 +10,10 @@ the true loudness curve alone, with a flat spectrum, scores above every decoder.
               shift; a word's score = the mean of its 3 best templates. Novel test words (no templates) are skipped.
   rank        the true word's rank among the vocabulary (1 = identified)
   band_r      the paper's metric, on the same utterance
+  delta_r     band r of the frame-to-frame CHANGES (np.diff over time): does the decoder follow fast transitions?
+  shape_r     spectral shape: at each frame, the correlation over the 128 bands (collect_fidelity.spectral_r)
+  margin      word specificity: correlation with its own utterance's true sound minus the mean correlation with the
+              other test utterances' (each resampled to 20 time points, z-scored); a word-generic output scores low
   smooth      temporal smoothness: RMS frame-to-frame change / SD over the utterance (all bands pooled); lower = smoother
 
 for the paper's decoders and the exploratory audio variants already trained (EXPLORATORY lanes: not final models),
@@ -32,7 +36,7 @@ import video_audio as va                              # the repository's audio p
 from video_audio import g, START
 from video_audio_showcase import PipelinePaths, DATASET
 from collect_final import AUDIO_SPECK_CHIP, AUDIO_SPECK_TAG
-from collect_fidelity import fisher_mean_r, align_raw
+from collect_fidelity import fisher_mean_r, align_raw, spectral_r
 
 HERE = Path(__file__).parent
 SEEDS = ("s1337", "s11", "s99")
@@ -112,6 +116,8 @@ def score(job):
         pred = align_raw(paths.pipeline, pred)
     assert pred is None or len(pred) == len(y), (lane, seed, path)
     tw = np.array([w for w, _ in T])
+    prof = lambda S: zs(S[np.linspace(0, len(S) - 1, 20).round().astype(int)]).ravel()   # 20 time points, z-scored
+    YP = np.array([prof(y[a:b]) for _, _, a, b in utt])
     out = []
     for uid, word, a, b in utt:
         Y = y[a:b]
@@ -124,12 +130,17 @@ def score(job):
             ok = np.isfinite(P).all(1)
             if not ok.all():                                    # (KF only: a frame or two at the test split's edge)
                 Y, P = Y[ok], P[ok]
+        i = len(out)
+        c = YP @ prof(P) / YP.shape[1]                          # correlation with every test utterance's true sound
+        margin = float(c[i] - np.delete(c, i).mean())
         s = np.array([sim(P, t) for _, t in T])
         sc = {v: np.sort(s[tw == v])[-K:].mean() for v in vocab}
         rank = sorted(vocab, key=lambda v: -sc[v]).index(word) + 1
         out.append(dict(monkey=m, lane=lane, seed=seed, utterance=uid, word=word, word_id=int(rank == 1), rank=rank,
                         band_r=fisher_mean_r(Y, P) if lane != "loudness_only" else fisher_mean_r(Y, P + 1e-6 * np.random.default_rng(0).standard_normal(P.shape)),
-                        smooth=smooth(P), vocab=len(vocab)))
+                        delta_r=fisher_mean_r(np.diff(Y, axis=0), np.diff(P, axis=0)) if lane != "loudness_only" else np.nan,
+                        shape_r=spectral_r(Y, P) if lane != "loudness_only" else np.nan,
+                        smooth=smooth(P), margin=margin, vocab=len(vocab)))
     return out
 
 
@@ -158,9 +169,13 @@ def main():
         R = pd.DataFrame([r for rows in pool.map(score, jobs) for r in rows])
     R.to_csv(a.out, index=False)
     per_seed = R.groupby(["lane", "seed"]).agg(word_id=("word_id", "mean"), band_r=("band_r", "median"),
+                                               delta_r=("delta_r", "median"), shape_r=("shape_r", "median"),
+                                               margin=("margin", "median"),
                                                smooth=("smooth", "median"), n=("word_id", "size")).reset_index()
     summ = per_seed.groupby("lane").agg(word_id=("word_id", "mean"), word_id_min=("word_id", "min"),
                                         word_id_max=("word_id", "max"), band_r=("band_r", "mean"),
+                                        delta_r=("delta_r", "mean"), shape_r=("shape_r", "mean"),
+                                        margin=("margin", "mean"),
                                         smooth=("smooth", "mean"), seeds=("seed", "size"), n=("n", "first"))
     order = ["truth", "loudness_only", "kf", "wf", "lstm", "gru", "lsnn", "speck"]
     summ = summ.loc[[l for l in order if l in summ.index] + [l for l in summ.index if l not in order]]
