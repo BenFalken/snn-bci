@@ -10,7 +10,11 @@ L=audio/speck/runs_intel.txt
 N=$(grep -cv '^[[:space:]]*\(#\|$\)' $L)
 for m in ${MONKEYS:-Neil Gomez}; do
   D=$SNNBCI_OSCAR_HOME/scratch/audio_intel_data/$m
-  [ -f "$D/features_4ms_counts_daynorm.npy" ] || { echo "no data in $D: run intel_upload.sh on the Mac first"; exit 1; }
+  for f in window_features_train window_features_valid window_features_test window_targets_train window_targets_valid \
+      window_targets_test features features_counts_daynorm features_scaled_full features_4ms_counts features_4ms_counts_daynorm; do
+    [ -f "$D/$f.npy" ] || { echo "$m: $D/$f.npy missing (upload incomplete): rerun intel_upload.sh on the Mac"; exit 1; }
+  done
+  rm -rf "$SNNBCI_OSCAR_HOME/scratch/audio_intel_$m"/*/train.log 2>/dev/null   # logs of failed tries (no done marker)
   sbatch -J AUDIO_INTEL_${m:0:1} --export=ALL,RUNS=$L,ROOT=$SNNBCI_OSCAR_HOME/scratch/audio_intel_$m,DATA=$D \
       --array="${ARRAY:-0-$((N - 1))}" audio/speck/run_array.sbatch
 done
