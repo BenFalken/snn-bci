@@ -6,6 +6,11 @@ Motor (I) & Speck (chip) vs Kalman filter & r & 45 & +0.136 & 43 of 45 & $<10^{-
 Motor (I) & LSNN vs autoencoder GRU (re-impl.) & r & 45 & +0.023 & 38 of 45 & $<10^{-6}$ \\
 Motor (II) & LSNN vs QRNN & r & 4 & +0.045 & 4 of 4 & -- \\
 Motor (II) & Speck (chip) vs LSTM & r & 4 & +0.029 & 4 of 4 & -- \\
+Motor (II) & Speck (chip) vs QRNN & r & 4 & +0.013 & 4 of 4 & -- \\
+Audio & LSNN vs GRU & word ID & 81 & -0.366 & 2 of 81 & $<10^{-7}$ \\
+Audio & Speck (chip) vs GRU & word ID & 81 & -0.239 & 7 of 81 & $<10^{-4}$ \\
+Audio & Speck (chip) vs LSNN & word ID & 81 & +0.128 & 21 of 81 & $<10^{-3}$ \\
+Audio & Speck (chip) vs Wiener filter & word ID & 81 & +0.058 & 17 of 81 & 0.420 \\
 Audio & LSNN vs Wiener filter & r & 79 & +0.072 & 71 of 79 & $<10^{-10}$ \\
 Audio & LSNN vs LSTM & r & 79 & -0.001 & 38 of 79 & 0.743 \\
 Audio & LSNN vs GRU & r & 79 & +0.003 & 43 of 79 & 0.729 \\
@@ -19,3 +24,5 @@ Speech & Speck (chip) vs Speck (software) & PER & 600 & +0.000 & 160 of 600 & $<
 Speech & LSNN + 5-gram vs paper RNN + 5-gram & PER & 600 & -0.027 & 155 of 600 & $<10^{-15}$ \\
 Speech & LSNN + 5-gram vs LSNN & PER & 600 & +0.029 & 397 of 600 & $<10^{-26}$ \\
 Speech & Speck (chip) + 5-gram vs Speck (chip) & PER & 600 & +0.090 & 485 of 600 & $<10^{-63}$ \\
+Speech & LSNN + 5-gram vs LSTM + 5-gram & PER & 600 & +0.000 & 173 of 600 & $<10^{-7}$ \\
+Speech & Speck (chip) + 5-gram vs Kalman filter + 5-gram & PER & 600 & +0.200 & 536 of 600 & $<10^{-87}$ \\

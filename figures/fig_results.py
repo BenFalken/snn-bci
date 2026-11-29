@@ -35,6 +35,7 @@ TITLE = {"motor1": "Motor (I): monkeys I and L", "motor2": "Motor (II): monkey J
 
 # each experiment's reference: the best decoder of the paper it comes from (motor (II) has none of its own: its
 # reference set is motor (I)'s), marked in every figure
+AEGRU = False   # 2026-11-29: the re-implemented AE-GRU is in the supplement (NeuroBench table), not in the main figure
 SOTA = {"motor1": "qrnn", "motor2": "qrnn", "audio": "lstm", "speech": "paper_rnn_lm"}   # speech: with its 5-gram
 SOTA_NOTE = ("Shaded, in bold: each experiment's reference, the best decoder of the paper it comes from (QRNN, Ahmadi et "
              "al. 2021; LSTM, Heelan et al. 2019; RNN, Willett et al. 2023). Motor (II) uses the Motor (I) reference.")
@@ -58,7 +59,11 @@ def mark_sota(ax, exp):
         locs = list(axis.get_ticklocs())
         loc, size = locs[k], labs[k].get_fontsize()
         span(loc - 0.42, loc + 0.42, color="#eceef3", zorder=0, lw=0)
-        label = texts[k].replace("\n", " ") + ("\nreference" if vertical else " (reference)")
+        one = texts[k].replace("\n", " ")
+        if vertical and len(one) > 10:                    # e.g. "Paper RNN + 5-gram": keep its own two lines
+            label = texts[k] + "\nreference"
+        else:
+            label = one + ("\nreference" if vertical else " (reference)")
         texts[k] = ""
         axis.set_ticks(locs)
         axis.set_ticklabels(texts)
@@ -128,7 +133,7 @@ def main():
         return draw
     def fidelity_with_aegru(ax, exp, _):
         fig_four.use(exp, fid, combined=False)
-        if exp == "motor1" and (fid.decoder == "aegru").any():      # the re-implemented state of the art: a reference
+        if AEGRU and exp == "motor1" and (fid.decoder == "aegru").any():      # the re-implemented state of the art: a reference
             decs = [d for d in fig_final.SETS[exp][0] if d != "aegru"] + ["aegru"]   # too, but set apart (no code)
             fig_final.SETS[exp] = (decs,) + tuple(fig_final.SETS[exp][1:])
         fig_final.fidelity(ax, exp, fid, False)

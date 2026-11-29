@@ -32,12 +32,14 @@ SPEC = {
                "velocity correlation", True, {"indy": "o", "loco": "s"}, "motor"),
     "motor2": (["kf", "wf", "lstm", "qrnn", "lsnn", "speck"], ["kf", "wf", "lstm", "qrnn", "lsnn", "speck"], "cc",
                "velocity correlation", True, {"jenkins_m1": "^"}, "motor2"),
-    "audio": (["kf", "wf", "wiener_cascade", "dense_nn", "simple_rnn", "gru", "lstm", "lsnn", "speck"],
+    # 2026-11-29: one decoder set for every task (KF, WF, LSTM, the task's reference, LSNN, Speck); the audio WC, DNN
+    # and sRNN stay in data/four_fidelity.csv
+    "audio": (["kf", "wf", "lstm", "gru", "lsnn", "speck"],
               ["kf", "wf", "gru", "lstm", "lsnn", "speck"], "band_r", "mel-band correlation (paper's metric)", True,
               {"neil": "o", "gomez": "s"}, "audio"),
     # 2026-11-27: speech shows each decoder with the phoneme 5-gram only (the paper's headline); the raw decoders stay in
     # data/four_fidelity.csv and stats_tests
-    "speech": (["paper_rnn_lm", "lsnn_lm", "speck_lm"], ["paper_rnn", "lsnn", "speck"], "per",
+    "speech": (["kf_lm", "wf_lm", "lstm_lm", "paper_rnn_lm", "lsnn_lm", "speck_lm"], ["paper_rnn", "lsnn", "speck"], "per",
                "phoneme error rate", False, {"sentence": "o", "session": "o"}, "speech"),
 }
 fig_final.GROUP_NAME.update({"jenkins_m1": "monkey J", "neil": "monkey N", "gomez": "monkey G"})

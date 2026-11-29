@@ -5,7 +5,7 @@ the other half of the sentences (ngram_lm.py's 'chosen': half<trial % 2>), exact
 The pooled phoneme error over the 600 sentences is checked against ngram_lm.py's cross_tuned_per.
 
     python3 collect_speech_lm.py   -> data/speech_lm_sentences.csv (experiment, group, session, decoder, metric, value)
-                                      decoders paper_rnn_lm, lsnn_lm, speck_lm (Speck = round 21 S3 on the real chip)
+                                      decoders kf_lm, wf_lm, lstm_lm, paper_rnn_lm, lsnn_lm, speck_lm (Speck = round 21 S3 on the real chip)
 """
 from repo_paths import WORKSPACE  # noqa: E402  (the repository's paths.yaml)
 import json
@@ -26,7 +26,12 @@ from snnDecoder.utils import edit_distance  # noqa: E402
 N = WORKSPACE / "exploratory_ngram_2026-11-24"
 RUNS = {"paper_rnn_lm": (WORKSPACE / "logits_final/RNN_logits.npz", N / "same_lm_RNN_600_o5.json"),
         "lsnn_lm": (WORKSPACE / "logits_final/LSNN_logits.npz", N / "same_lm_LSNN_600_o5.json"),
-        "speck_lm": (WORKSPACE / "final_results/speech_r21s3/chip_refit_logits.npz", N / "same_lm_S3_chip_600_o5.json")}
+        "speck_lm": (WORKSPACE / "final_results/speech_r21s3/chip_refit_logits.npz", N / "same_lm_S3_chip_600_o5.json"),
+        # the CTC-trained linear decoders (speech/scripts/dump_linear_logits.py) and the LSTM, same 5-gram
+        "kf_lm": (WORKSPACE / "final_results/speech_linear/kalman_80ms_192ep_logits.npz",
+                  N / "same_lm_kalman_80ms_192ep_600_o5.json"),
+        "wf_lm": (WORKSPACE / "final_results/speech_linear/wiener_640ms_logits.npz", N / "same_lm_wiener_640ms_600_o5.json"),
+        "lstm_lm": (WORKSPACE / "logits_final/LSTM96_logits.npz", N / "same_lm_LSTM96_600_o5.json")}
 DATA = WORKSPACE / "speech_rebuild/derived/snnData"
 KEYS = WORKSPACE / "final_results/perTrialPER_final_v2c.json"
 _G = {}
