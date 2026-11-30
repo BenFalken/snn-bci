@@ -14,6 +14,7 @@ The 40 ms versions stay as the comparison: lsnn_40 (the pipeline's windowed LSNN
 same streaming LSNN at 40 ms, the 4 ms run's control), speck_40 / speck_40_float (P5 on the chip / in software).
 2026-11-26: speck = FS3 (FT1 with soft reset and a membrane floor of -3; collect_final.AUDIO_SPECK_*), devkit run of
 speck_deploy_fine_soft.zip -> results_fine_soft.
+2026-11-30: lsnn = WLT (collect_final.AUDIO_LSNN_*: synapses 20-300 ms, frame-to-frame loss); LS1 kept as lsnn_LS1.
     python collect_audio_novel.py   -> data/audio_novel_fidelity.csv
 """
 from repo_paths import WORKSPACE, AUDITORY_DATA  # noqa: E402  (the repository's paths.yaml)
@@ -23,7 +24,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from collect_final import AUDIO_NAMES, AUDIO_SPECK_CHIP, AUDIO_SPECK_TAG, SAMPLES_BEFORE
+from collect_final import AUDIO_NAMES, AUDIO_SPECK_CHIP, AUDIO_SPECK_TAG, SAMPLES_BEFORE, audio_lsnn_preds
 from collect_fidelity import align_raw, fisher_mean_r, sound_frames, spectral_r
 
 HERE = Path(__file__).parent
@@ -53,7 +54,8 @@ def rows_for(monkey):
         preds[new] = [np.load(CHIP4 / f"preds_{monkey}_{AUDIO_SPECK_TAG}_{s}/{monkey}/{kind}.npy") for s in SEEDS]
         if old:
             preds[old] = [np.load(CHIP / f"preds_{monkey}_{s}/{monkey}_P5_{s}/{kind}.npy") for s in SEEDS]
-    preds["lsnn"] = [np.load(FINE / f"{monkey}_LS1_fine_{s}/preds/test.npy") for s in SEEDS]
+    preds["lsnn"] = [np.load(audio_lsnn_preds(monkey, s)) for s in SEEDS]          # WLT since 2026-11-30
+    preds["lsnn_LS1"] = [np.load(FINE / f"{monkey}_LS1_fine_{s}/preds/test.npy") for s in SEEDS]   # final until then
     preds["lsnn_40stream"] = [np.load(FINE / f"{monkey}_LS0_stream40_{s}/preds/test.npy") for s in SEEDS]
     for d, ps in preds.items():
         assert all(len(p) == len(y) for p in ps), (monkey, d, [len(p) for p in ps], len(y))

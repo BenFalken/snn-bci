@@ -35,7 +35,7 @@ import pandas as pd
 import video_audio as va                              # the repository's audio pipeline (changes directory to the data root)
 from video_audio import g, START
 from video_audio_showcase import PipelinePaths, DATASET
-from collect_final import AUDIO_SPECK_CHIP, AUDIO_SPECK_TAG
+from collect_final import AUDIO_SPECK_CHIP, AUDIO_SPECK_TAG, audio_lsnn_preds
 from collect_fidelity import fisher_mean_r, align_raw, spectral_r
 
 HERE = Path(__file__).parent
@@ -53,10 +53,11 @@ def lanes(m, pipe, split="test"):
     L = {"kf": one("kalman_filter_predict_test.npy") if split == "test" else {},
          "wf": one(f"wiener_filter_predict_{split}.npy"),
          "lstm": one(f"lstm_rnn_predict_{split}.npy"), "gru": one(f"gru_rnn_predict_{split}.npy"),
-         "lsnn": {s: F / f"{m}_LS1_fine_{s}" / "preds" / f"{split}.npy" for s in SEEDS},       # final: LS1
+         "lsnn": {s: audio_lsnn_preds(m, s, split) for s in SEEDS},       # final: WLT since 2026-11-30 (collect_final)
          "speck": {s: AUDIO_SPECK_CHIP / f"preds_{m}_{AUDIO_SPECK_TAG}_{s}" / m / "chip_refit.npy" for s in SEEDS}
          if split == "test" else {},
          # EXPLORATORY / earlier variants
+         "lsnn_LS1": {s: F / f"{m}_LS1_fine_{s}" / "preds" / f"{split}.npy" for s in SEEDS},  # final until 2026-11-30
          "lsnn_40ms_windows": one(f"lsnn_predict_{split}.npy"),                               # the pipeline's LSNN
          "lsnn_LS0_stream40": {s: F / f"{m}_LS0_stream40_{s}" / "preds" / f"{split}.npy" for s in SEEDS},
          "lsnn_LS2_readout20": {s: F / f"{m}_LS2_fine_ro20_{s}" / "preds" / f"{split}.npy" for s in SEEDS},

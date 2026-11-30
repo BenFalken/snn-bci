@@ -36,7 +36,8 @@ from snndec.evaluate import recording_file  # noqa: E402
 from collect_speck_ops import synaptic_adds  # noqa: E402
 
 RUNS = {"P5": ("audio_novel", "P5_centre_ema1_deriv"), "FT1": ("audio_fine", "FT1_spikes"), "FS3": ("audio_fine", "FS3_soft_floor3"),
-        "LS0": ("audio_fine", "LS0_stream40"), "LS1": ("audio_fine", "LS1_fine")}
+        "LS0": ("audio_fine", "LS0_stream40"), "LS1": ("audio_fine", "LS1_fine"),
+        "WLT": ("audio_intel", "WLT_deriv1_tau300")}         # the audio LSNN since 2026-11-30 (collect_final.AUDIO_LSNN_RUN)
 SEEDS = ("s1337", "s11", "s99")
 
 

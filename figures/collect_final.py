@@ -62,6 +62,18 @@ AUDIO_SPECK_TAG = "FS3"
 MOTOR_SPECK = DL / "results_motor_soft/motor/final_v3_soft"
 JENKINS_CHIP = DL / "results_jenkins_soft"            # Motor (II) Speck SNNs on the devkit: <session>.json, _arrays.npz
 AUDIO_SPECK_RUN = "FS3_soft_floor3"                     # training run / calibration folder name (audio_fine_<monkey>/<RUN>_<seed>)
+# 2026-11-30: the audio LSNN is WLT (round W, audio/speck/runs_intel.txt: LS1's recipe with synapses of 20-300 ms and the
+# frame-to-frame loss at weight 1), which beat LS1 on validation word identification for both monkeys with band r up
+# (collect_audio_intelligibility.py --split valid). Neil s1337 stopped at Slurm's 24 h limit (epoch 48; best.pt = its
+# best validation epoch). LS1 (final_results/audio_fine/<M>_LS1_fine_<seed>) was the audio LSNN until then; it is kept
+# as the comparison lane "lsnn_LS1". Same architecture and input as LS1, so LS1's CPU latency/energy measurement stands.
+AUDIO_LSNN_DIR = FINAL / "audio_intel"                   # <monkey>_<RUN>_<seed>/preds/{test,valid}.npy (snndec.evaluate)
+AUDIO_LSNN_RUN = "WLT_deriv1_tau300"
+AUDIO_LSNN_TRAIN = "audio_intel"                         # networks: $SNNBCI_SNN_RUNS/<this>_<monkey>/<RUN>_<seed>/best.pt
+
+
+def audio_lsnn_preds(monkey, seed, split="test"):
+    return AUDIO_LSNN_DIR / f"{monkey}_{AUDIO_LSNN_RUN}_{seed}" / "preds" / f"{split}.npy"
 
 MOTOR_NAMES = {"kf": "kf", "wf": "wf", "lstm": "lstm", "qrnn": "qrnn", "snn": "lsnn", "speck": "speck"}
 AUDIO_NAMES = {"kalman_filter": "kf", "wiener_filter": "wf", "lstm_rnn": "lstm", "lsnn": "lsnn", "gru_rnn": "gru",

@@ -1,7 +1,7 @@
 """
 Condensed audio video (for presentations): every multi-syllable heard word once, from a REPRESENTATIVE set of test
 utterances rather than the best-decoded ones. Lanes: the true sound, then the paper's GRU and LSTM, the LSNN and the
-Speck SNN on the chip (both spiking decoders on 4 ms spikes, the final networks: LS1 and FS3, each at its median seed
+Speck SNN on the chip (both spiking decoders on 4 ms spikes, the final networks: WLT (LS1 until 2026-11-30) and FS3, each at its median seed
 per monkey, as videos 3 and 4).
 
 Selection: among the multi-syllable words' test utterances of both monkeys (ALLWORDS_NOVEL_DAYNORM), one utterance per
