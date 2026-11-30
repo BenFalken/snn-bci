@@ -35,7 +35,7 @@ SPEC = {
     # 2026-11-29: one decoder set for every task (KF, WF, LSTM, the task's reference, LSNN, Speck); the audio WC, DNN
     # and sRNN stay in data/four_fidelity.csv
     "audio": (["kf", "wf", "lstm", "gru", "lsnn", "speck"],
-              ["kf", "wf", "gru", "lstm", "lsnn", "speck"], "band_r", "mel-band correlation (paper's metric)", True,
+              ["kf", "wf", "gru", "lstm", "lsnn", "speck"], "band_r", "mel-band correlation", True,
               {"neil": "o", "gomez": "s"}, "audio"),
     # 2026-11-27: speech shows each decoder with the phoneme 5-gram only (the paper's headline); the raw decoders stay in
     # data/four_fidelity.csv and stats_tests

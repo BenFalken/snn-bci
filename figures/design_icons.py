@@ -111,7 +111,8 @@ def smooth_cascade(ax, x, y, w, h, stages=2, color=LSNN, out="velocity", trace=T
     tt = np.linspace(0, 1, 60)
     v = 0.6 * np.sin(2 * np.pi * 1.2 * tt) + 0.3 * np.sin(2 * np.pi * 2.6 * tt + 1)
     ax.plot(xx + 0.4 + (w - (xx - x) - 0.8) * tt, ys - 1.9 * v, color=INK, lw=0.9, zorder=8)
-    t(ax, xx + 0.4, ys + 2.6, out, size=4.4)
+    if out:
+        t(ax, xx + 0.4, ys + 2.6, out, size=4.4)
     return xx
 
 
@@ -150,7 +151,6 @@ def population(ax, x, y, w, h, color=style.COLOR["speck"]):
         px = x + 3 + peak * (w - 6)
         ax.plot([px, px], [yy - 1.4, yy + 1.4], color=INK, lw=0.8, zorder=9)
         t(ax, x, yy, lab, size=4.4, color=INK, va="center")
-    t(ax, x + w / 2, y + h + 0.2, "preferred velocity  →  rate-weighted mean", size=4.2, ha="center")
 
 
 # ---------------------------------------------------------------- training
@@ -160,7 +160,6 @@ def loso(ax, x, y, w, h, color=LSNN):
     for k in range(6):
         ax.add_patch(Rectangle((x + k * (bw + gap), y + 1.0), bw, 4.0, fc="#d9dbe1" if k != 3 else "white",
                                ec=FAINT if k != 3 else color, lw=0.6, ls="-" if k != 3 else (0, (1.5, 1)), zorder=8))
-    t(ax, x, y + 5.6, "other sessions", size=4.2)
     xx = x + 6 * (bw + gap) + 0.4
     arr(ax, (xx, y + 3), (xx + 3, y + 3))
     t(ax, xx + 3.4, y + 1.0, "pre-train", size=4.4, color=INK, weight="bold")
@@ -176,7 +175,6 @@ def noise_dropout(ax, x, y, w, h):
     rng = np.random.default_rng(3)
     ax.plot(x + 11 * tt, y + 3.2 - 1.6 * v, color=FAINT, lw=0.8, zorder=8)
     ax.plot(x + 11 * tt, y + 2.4 - 1.6 * (v + 0.25 * rng.standard_normal(50)), color=LSNN, lw=0.6, zorder=8)
-    t(ax, x, y + 5.6, "noise + offset", size=4.2)
     gx = x + 15
     for k in range(12):
         i, j = divmod(k, 4)
@@ -186,7 +184,6 @@ def noise_dropout(ax, x, y, w, h):
         if dead:
             ax.plot([gx + j * 2.0 - 0.6, gx + j * 2.0 + 0.6], [y + 0.8 + i * 1.7, y + 2.0 + i * 1.7], color=INK,
                     lw=0.5, zorder=9)
-    t(ax, gx, y + 5.6, "dropout", size=4.2)
 
 
 def day_gains(ax, x, y, w, h, days=8, color=LSNN):
@@ -198,7 +195,6 @@ def day_gains(ax, x, y, w, h, days=8, color=LSNN):
             g = 0.5 + rng.random()
             ax.add_patch(Rectangle((xx + c * 0.5, y + 4.6 - 2.2 * g), 0.4, 2.2 * g, fc=color, ec="none",
                                    alpha=0.45 + 0.4 * (c % 2), zorder=8))
-    t(ax, x, y + 5.4, "day 1 … 19: a gain per channel", size=4.2)
     arr(ax, (x + days * 2.4 + 0.3, y + 3.0), (x + days * 2.4 + 3.0, y + 3.0))
     ax.add_patch(Rectangle((x + days * 2.4 + 3.3, y + 1.2), 3.6, 3.6, fc=LSNN_L, ec=color, lw=0.6, zorder=8))
     t(ax, x + days * 2.4 + 7.6, y + 1.3, "one shared\nnetwork", size=4.3, color=INK)

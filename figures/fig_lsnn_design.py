@@ -174,11 +174,10 @@ def main():
         y0 = rows["read"][0]
         kind, stages = c["read"]
         if kind == "velocity":
-            di.smooth_cascade(ax, x + 2.0, y0, CW - 4.0, 8.0, stages=2, out="velocity")
+            di.smooth_cascade(ax, x + 2.0, y0, CW - 4.0, 8.0, stages=2, out=None)
         elif kind == "spectrum":
             xe = di.smooth_cascade(ax, x + 2.0, y0, 22.0, 8.0, stages=1, trace=False)
             di.spectrogram(ax, xe + 0.8, y0 + 0.6, CW - (xe + 0.8 - x) - 2.0, 7.0)
-            txt(ax, xe + 0.8, y0 + 7.9, "128 bands, per frame", size=4.4, color=MUTED)
         else:
             xe = di.smooth_cascade(ax, x + 2.0, y0, 22.0, 8.0, stages=1, trace=False)
             di.phoneme_scores(ax, xe + 0.8, y0 + 0.3, CW - (xe + 0.8 - x) - 2.0, 9.0)

@@ -103,7 +103,7 @@ def fidelity(ax, exp, fid, big):
         ax.text(first_apart + (len(decs) - first_apart - 1) / 2, 0.035, "re-implemented\nfrom its paper",
                 transform=ax.get_xaxis_transform(), ha="center", va="bottom", fontsize=fs * 0.8, color=style.MUTED,
                 style="italic")
-    ax.set_ylabel(ylabel + ("" if higher else " (lower is better)"))
+    ax.set_ylabel(ylabel)
     if not higher:
         ax.invert_yaxis()
     if len(groups) > 1:
@@ -124,10 +124,9 @@ def latency(ax, exp, eff, big):
         ax.barh(i, share, 0.66, color=style.COLOR[d], zorder=3)
         lab = f"{v:.2g} ms" if v >= 0.01 else f"{v * 1e3:.2g} µs"
         inside = share > 0.75
-        ax.text(share - 0.02 if inside else share + 0.02, i, lab + (" on the chip" if d == "speck" else ""),
+        ax.text(share - 0.02 if inside else share + 0.02, i, lab,
                 va="center", ha="right" if inside else "left", fontsize=fs, color="white" if inside else style.INK)
     ax.axvline(1, color=style.MUTED, ls="--", lw=1.4 if big else 0.7)
-    ax.text(1.02, len(decs) - 0.6, f"budget\n{iv:g} ms", ha="left", va="bottom", fontsize=fs, color=style.MUTED)
     ax.set_xlim(0, 1.3)
     ax.set_xticks([0, 0.25, 0.5, 0.75, 1])
     ax.set_xticklabels(["0", "25%", "50%", "75%", "100%"])

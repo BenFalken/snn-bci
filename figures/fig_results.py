@@ -103,14 +103,12 @@ def estimate_panel(ax, exp, _):
         ax.barh(i, r.estimate, color=c, height=0.62, alpha=1.0 if r.decoder in style.HIGHLIGHT else 0.85)
         v = r.estimate
         lab = f"{v:,.0f} µJ" if v >= 100 else f"{v:.3g} µJ"
-        if r.decoder == "speck":
-            lab += "  (chip adds + host multiply-adds)"
         ax.text(v * 1.25, i, lab, va="center", fontsize=5.6, color=style.INK)
     ax.set_yticks(y)
     ax.set_yticklabels([style.SHORT[d].replace("\n", " ") for d in t.decoder], fontsize=6.2)   # as the other figures
     ax.set_xscale("log")
     lo, hi = t.estimate.min(), t.estimate.max()
-    ax.set_xlim(lo / 3, hi * 60)
+    ax.set_xlim(lo / 3, hi * 12)
     ax.grid(axis="x")
     ax.grid(axis="y", visible=False)
     iv = t.interval_ms.iloc[0]
