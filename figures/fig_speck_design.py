@@ -248,36 +248,36 @@ LSNN_CARDS = [
 
 C1, C2, C3 = SPECK, SPECK_B, SPECK_C
 SPECK_COLS = [
-    dict(btitle="96 channels × 4 taps = 384", bn=0, bars=[(96, 4, C1, "")],
-         frac=0.062, etxt="spikes as 0/1 per 4 ms\n~24 events per step (6%)", en=0,
+    dict(btitle="96 channels × 4 delays = 384", bars=[(96, 4, C1, "")],
+         frac=0.062, etxt="threshold crossings\nas recorded, every 4 ms",
          taps=[0, -0.04, -0.10, -0.20], shade=(-0.20, -0.12, "M1 lead"), traces=None, ahead=None,
-         mtxt="four taps, 0 to 200 ms, span the lead", mn=1,
+         mtxt="delays at 0, 40, 100 and 200 ms",
          nets=[([128, 256, 256, 36], C1)], n_in=[384],
          cores={5: ("L1", use(384, 128, 5), C1), 3: ("L2", use(128, 256, 3), C1), 6: ("L3", use(256, 256, 6), C1),
                 0: ("out", use(256, 36, 0), C1)},
          ctxt="four layers on four cores; the last holds\n36 output neurons, 18 per axis",
-         rtxt="decoded on the chip: a population\nvector per axis, smoothed 2 × 18 ms", rn=2,
+         rtxt="36 output neurons → a population\nvector per axis",
          cal="× 0.5 to 1", cal2="Jenkins × 1 to 1.5", cal3="readout refit:\nJenkins", extra=(3, "one network per session")),
-    dict(btitle="48 channels × 9 taps = 432", bn=0, bars=[(48, 9, C1, "")],
-         frac=0.10, etxt="real spikes, one event per channel\nper 4 ms step · ~42 per step (10%)", en=2,
+    dict(btitle="48 channels × 9 delays = 432", bars=[(48, 9, C1, "")],
+         frac=0.10, etxt="threshold crossings\nas recorded, every 4 ms",
          taps=[0.32, 0.16, 0.08, 0.04, 0, -0.04, -0.08, -0.16, -0.32], shade=None, traces=None, ahead=0.32,
-         mtxt="the reference ±320 ms window,\ntaps dense at the output frame", mn=1,
+         mtxt="nine delays across ±320 ms,\ndensest near the output frame",
          nets=[([128, 256, 256], C1)], n_in=[432],
          cores={5: ("L1", use(432, 128, 5), C1), 3: ("L2", use(128, 256, 3), C1), 6: ("L3", use(256, 256, 6), C1)},
          ctxt="three layers on three cores; the graded\noutput is decoded on the host",
-         rtxt="Hidden 3 smoothed once, mapped\nlinearly to 128 bands", rn=2,
+         rtxt="last layer smoothed → 128 bands",
          cal="× 1.5", cal2="", cal3="readout refit", extra=(3, "no per-day normalization")),
-    dict(btitle="All 256 features × 4 taps as two\nnetworks, + the top 64 to 1.2 s", bn=2,
-         bars=[(128, 4, C1, "A: top 128"), (128, 4, C2, "B: other 128"), (64, 4, C3, "C: top 64, long taps")],
-         frac=0.26, etxt="per-day gain, event if z ≥ 0.5\n~330 per step (26%), the densest", en=2,
+    dict(btitle="256 features × 4 delays as two\nnetworks, + the top 64 × 4",
+         bars=[(128, 4, C1, "A: top 128"), (128, 4, C2, "B: other 128"), (64, 4, C3, "C: top 64")],
+         frac=0.26, etxt="a gain per feature and day;\nan event where z ≥ 0.5",
          taps=[0, -0.08, -0.26, -0.30, -0.50, -0.60, -1.20], shade=None, traces=1.2, ahead=None,
-         mtxt="taps to 0.5 s (C: 0.3, 0.6, 1.2 s); host\ntraces of the chip’s spikes reach 1.2 s", mn=1,
+         mtxt="delays to 0.5 s (C: to 1.2 s);\nhost traces to 1.2 s",
          nets=[([128, 256, 64], C1), ([128, 256, 64], C2), ([64, 256, 64], C3)], n_in=[512, 512, 256],
          cores={5: ("A1", use(512, 128, 5), C1), 3: ("A2", use(128, 256, 3), C1), 0: ("A3", use(256, 64, 0), C1),
                 6: ("B1", use(512, 128, 6), C2), 4: ("B2", use(128, 256, 4), C2), 1: ("B3", use(256, 64, 1), C2),
                 2: ("C1", use(256, 64, 2), C3), 7: ("C2", use(64, 256, 7), C3), 8: ("C3", use(256, 64, 8), C3)},
          ctxt="three networks side by side, meeting only\nin the host readout; all nine cores", read="all",
-         rtxt="every layer of all three networks with\ntraces → 41 classes every 80 ms → CTC", rn=1,
+         rtxt="every layer’s traces → 41 classes",
          cal="× 1.5", cal2="", cal3="readout refit", extra=(3, "a learned gain per channel and day")),
 ]
 
@@ -329,87 +329,58 @@ def main():
     ax.set_ylim(H, 0)
     ax.axis("off")
 
-    # the task demands are drawn once, at the top of the LSNN figure; the badges here refer to them
-    # ---- Speck band
     sy = 1.0
     rows, y = {}, sy + 9.0
-    for k, h in (("bud", 10.0), ("enc", 8.4), ("mem", 12.6), ("chip", 21.5), ("read", 15.5), ("cal", 5.0),
-                 ("day", 3.0)):
+    for k, h in (("enc", 8.0), ("bud", 10.0), ("mem", 12.0), ("chip", 21.5), ("read", 13.0)):
         rows[k] = (y, h)
         y += h + 1.6
     sh = y + 0.4 - sy
     box(ax, 0.5, sy, W - 1.0, sh, SPECK_T, r=2.5, z=0)
     txt(ax, 1.2, sy + 2.2, "Speck SNN", size=8.2, weight="bold", color=SPECK_D)
-    for i, (name, _, _) in enumerate(TASKS):          # the task names (the demands are in the LSNN figure)
+    for i, (name, _, _) in enumerate(TASKS):
         txt(ax, X(i) + 2.2, sy + 2.4, name, size=7.2, weight="bold")
-    gl = dict(bud=("Input budget", ""), enc=("Encoding", ""), mem=("Memory", ""), chip=("On the chip", ""),
-              read=("Host readout", ""), cal=("Calibration", ""), day=("Across days", ""))
-    for k, (a, b) in gl.items():
-        y0 = rows[k][0]
-        txt(ax, 1.2, y0 + 0.2, a, size=6.0, weight="bold")
-        if b:
-            txt(ax, 1.2, y0 + 3.1, b, size=5.1, color=MUTED)
-    top, bot = rows["bud"][0] - 2.4, rows["day"][0] + rows["day"][1] + 1.2
+    gl = dict(enc="Input", bud="Input budget", mem="Memory", chip="On the chip", read="Host readout")
+    for k, a in gl.items():
+        txt(ax, 1.2, rows[k][0] + 0.2, a, size=6.0, weight="bold")
+    top, bot = rows["enc"][0] - 2.4, rows["read"][0] + rows["read"][1] + 1.2
     for i, s in enumerate(SPECK_COLS):
         x = X(i)
         box(ax, x, top, CW, bot - top, CARD, ec=CARD_E, lw=0.5, r=1.6, z=1)
-        for k in ("enc", "mem", "chip", "read", "cal", "day"):
+        for k in ("bud", "mem", "chip", "read"):
             ax.plot([x + 2.0, x + CW - 2.0], [rows[k][0] - 1.0] * 2, color="#eceef2", lw=0.5, zorder=2)
+        # input: the events, and what is done to them first
+        y0 = rows["enc"][0]
+        raster(ax, x + 2.0, y0 + 0.3, 20.0, 6.0, s["frac"], seed=10 + i)
+        txt(ax, x + 24.0, y0 + 0.3, s["etxt"], size=5.5)
         # budget
         y0 = rows["bud"][0]
-        hx = x + 2.0
-        if s["bn"]:
-            badge(ax, hx + 1.0, y0 + 1.1, s["bn"])
-            hx += 2.9
-        txt(ax, hx, y0, s["btitle"], size=5.9, weight="bold")
+        txt(ax, x + 2.0, y0, s["btitle"], size=5.7, weight="bold")
         two = len(s["bars"]) >= 2
         budget_bars(ax, x + 2.0, y0 + (5.6 if two else 3.6), CW - (19.0 if two else 4.0), s["bars"],
                     h=(0.95 if len(s["bars"]) > 2 else 1.5) if two else 2.6, gap=0.85 if len(s["bars"]) > 2 else 0.6)
         if not two:
             txt(ax, x + CW - 2.0, y0 + 6.8, "512", size=4.8, color=MUTED, ha="right")
-        # encoding
-        y0 = rows["enc"][0]
-        raster(ax, x + 2.0, y0 + 0.3, 15.0, 6.0, s["frac"], seed=10 + i)
-        if s["en"]:
-            badge(ax, x + 19.4, y0 + 1.4, s["en"])
-        txt(ax, x + 21.3, y0 + 0.3, s["etxt"], size=5.6)
-        # memory
+        # memory: the delays (dots) and, for speech, the host traces; the text says only what is drawn
         y0 = rows["mem"][0]
         tline(ax, x + 2.0, y0 + 4.3, CW - 4.0, s["taps"], shade=s["shade"], traces=s["traces"], ahead=s["ahead"])
-        badge(ax, x + 3.0, y0 + 8.9, s["mn"])
-        txt(ax, x + 4.9, y0 + 7.8, s["mtxt"], size=5.5)
+        txt(ax, x + 2.0, y0 + 7.4, s["mtxt"], size=5.4)
         # on the chip: the network, and where it sits
         y0, h0 = rows["chip"]
         topology(ax, x + 1.6, y0 + 0.2, 26.0, h0 - 2.4, s["nets"], s["n_in"], s.get("read", "last"))
         core_map(ax, x + CW - 18.6, y0 + 1.2, s["cores"])
-        # readout: a picture, then what it does
+        # readout
         y0 = rows["read"][0]
         if i == 0:
             di.population(ax, x + 2.0, y0, CW - 4.0, 6.5)
         elif i == 1:
-            xe = di.smooth_cascade(ax, x + 2.0, y0, 20.0, 8.0, stages=1, color=SPECK_D, trace=False)
-            di.weights(ax, xe + 0.6, y0 + 1.4, 6.0, 5.5)
-            di.arr(ax, (xe + 7.2, y0 + 4.0), (xe + 9.4, y0 + 4.0))
-            di.spectrogram(ax, xe + 9.8, y0 + 0.6, CW - (xe + 9.8 - x) - 2.0, 7.0)
+            xe = di.trace_readout(ax, x + 2.0, y0, 16.0, 7.5, stages=1, color=SPECK_D)
+            di.arr(ax, (xe + 0.8, y0 + 3.8), (xe + 3.4, y0 + 3.8))
+            di.spectrogram(ax, xe + 4.2, y0 + 0.4, CW - (xe + 4.2 - x) - 2.0, 7.0)
         else:
-            xe = di.traces(ax, x + 2.0, y0 + 0.4, 18.0, 7.0)
-            di.arr(ax, (xe, y0 + 4.0), (xe + 2.0, y0 + 4.0))
-            di.weights(ax, xe + 2.4, y0 + 1.4, 6.0, 5.5)
-            di.arr(ax, (xe + 9.0, y0 + 4.0), (xe + 11.0, y0 + 4.0))
-            di.phoneme_scores(ax, xe + 11.4, y0 + 0.2, CW - (xe + 11.4 - x) - 2.0, 9.0, color=SPECK_D)
-        badge(ax, x + 3.0, y0 + 10.6, s["rn"])
-        txt(ax, x + 4.9, y0 + 9.5, s["rtxt"], size=5.4)
-        # calibration: both ends, in software, once
-        y0 = rows["cal"][0]
-        di.dial(ax, x + 4.0, y0 + 2.6, r=1.9)
-        txt(ax, x + 7.2, y0 + 0.3, "layer 1 " + s["cal"], size=6.2, weight="bold", color=SPECK_D)
-        di.weights(ax, x + CW / 2 + 3.0, y0 + 0.4, 4.4, 4.2, seed=2)
-        txt(ax, x + CW / 2 + 8.4, y0 + 0.3, s["cal3"], size=5.6, weight="bold", color="#2a7f62")
-        # across days / sessions
-        y0 = rows["day"][0]
-        n3, t3 = s["extra"]
-        badge(ax, x + 3.0, y0 + 1.1, n3)
-        txt(ax, x + 4.9, y0, t3, size=5.6)
+            xe = di.trace_readout(ax, x + 2.0, y0, 16.0, 7.5, stages=1, color=SPECK_D)
+            di.arr(ax, (xe + 0.8, y0 + 3.8), (xe + 3.4, y0 + 3.8))
+            di.phoneme_scores(ax, xe + 4.2, y0, CW - (xe + 4.2 - x) - 2.0, 9.0, color=SPECK_D)
+        txt(ax, x + 2.0, y0 + 9.6, s["rtxt"], size=5.4)
 
     # ---- the rule
     end = sy + sh

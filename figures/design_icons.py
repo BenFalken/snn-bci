@@ -248,3 +248,73 @@ def read_arrow(ax, p0, p1, color=FAINT, lw=0.6, rad=0.0, head=0.8):
     ax.add_patch(FancyArrowPatch(p0, p1, arrowstyle=f"-|>,head_length={head},head_width={head * 0.6}",
                                  connectionstyle=f"arc3,rad={rad}", color=color, lw=lw, zorder=6, shrinkA=0,
                                  shrinkB=0))
+
+
+# ---------------------------------------------------------------- 2026-11-30 redesign
+def unrolled_recurrence(ax, x, y, w, h, color=LSNN):
+    """Recurrence unrolled in time: two layers (rows) at three steps (columns). Input enters layer 1 each step, layer 1
+    feeds layer 2, and each layer's spikes feed back into the same layer at the next step (orange arrows)."""
+    steps, labs = 3, ("t − 1", "t", "t + 1")
+    bw, bh = 3.2, 2.4
+    xs = [x + 4.0 + k * (w - 6.5) / (steps - 1) for k in range(steps)]
+    ys = {2: y + 1.0, 1: y + 1.0 + (h - 6.0) / 2 + 0.4}             # layer 2 above layer 1
+    yin = y + h - 2.6
+    for k, cx in enumerate(xs):
+        for L, yy in ys.items():
+            ax.add_patch(Rectangle((cx - bw / 2, yy), bw, bh, fc=color, ec=color, lw=0.5, zorder=8))
+        arr(ax, (cx, yin), (cx, ys[1] + bh + 0.15), color=FAINT, lw=0.5, head=1.6)      # input -> layer 1
+        arr(ax, (cx, ys[1] - 0.05), (cx, ys[2] + bh + 0.15), color=FAINT, lw=0.5, head=1.6)  # layer 1 -> layer 2
+        t(ax, cx, yin + 0.3, labs[k], size=4.2, color=MUTED, ha="center")
+        if k:
+            for yy in ys.values():                                    # recurrence: previous step -> this step
+                arr(ax, (xs[k - 1] + bw / 2 + 0.1, yy + bh / 2), (cx - bw / 2 - 0.15, yy + bh / 2), color=color,
+                    lw=0.8, head=1.8)
+    t(ax, x, ys[2] + bh / 2, "L2", size=4.4, color=INK, va="center")
+    t(ax, x, ys[1] + bh / 2, "L1", size=4.4, color=INK, va="center")
+
+
+def channel_input(ax, x, y, w, h, kind="binary", rows=8, cols=34, seed=0):
+    """A few input channels over time: spikes as ticks ('binary': dense, 'sparse'), or graded features as shades
+    ('graded')."""
+    rng = np.random.default_rng(seed)
+    dy = h / rows
+    if kind == "graded":
+        dx = w / (cols // 2)
+        v = np.clip(rng.normal(0.4, 0.25, (rows, cols // 2)), 0, 1)
+        for i in range(rows):
+            for j in range(cols // 2):
+                ax.add_patch(Rectangle((x + j * dx, y + i * dy), dx * 0.92, dy * 0.85, fc=INK, ec="none",
+                                       alpha=0.08 + 0.75 * v[i, j], zorder=8))
+        return
+    p = 0.22 if kind == "binary" else 0.12
+    dx = w / cols
+    for i in range(rows):
+        ax.plot([x, x + w], [y + (i + 0.5) * dy] * 2, color="#eceef2", lw=0.4, zorder=7)
+        for j in np.flatnonzero(rng.random(cols) < p):
+            ax.plot([x + (j + 0.5) * dx] * 2, [y + i * dy + 0.15, y + (i + 1) * dy - 0.15], color=INK, lw=0.55,
+                    zorder=8)
+
+
+def trace_readout(ax, x, y, w, h, stages=1, color=LSNN, n=3, seed=4):
+    """Each neuron's spikes (ticks) and the leaky trace they leave (rises at a spike, decays after); returns the right
+    edge. With two stages the trace is smoothed twice."""
+    rng = np.random.default_rng(seed)
+    T = 120
+    dy = h / n
+    for i in range(n):
+        s = np.zeros(T)
+        s[rng.choice(T, 7, replace=False)] = 1
+        tr = np.zeros(T)
+        for _ in range(stages):
+            v, acc = np.zeros(T), 0.0
+            for k in range(T):
+                acc = acc * np.exp(-1 / 10) + (s[k] if _ == 0 else tr[k] * 0.12)
+                v[k] = acc
+            tr = v
+        tr = tr / max(tr.max(), 1e-9)
+        base = y + (i + 1) * dy - 0.3
+        X = lambda k: x + w * k / T
+        for k in np.flatnonzero(s):
+            ax.plot([X(k)] * 2, [base, base - 0.9], color=INK, lw=0.5, zorder=8)
+        ax.plot([X(k) for k in range(T)], base - (dy - 0.8) * tr, color=color, lw=0.7, zorder=9)
+    return x + w

@@ -15,8 +15,7 @@ from matplotlib.patches import Rectangle
 
 import style
 import design_icons as di
-from fig_speck_design import CARD, CARD_E, CW, FAINT, GUT, INK, LSNN, MUTED, T0, T1, W, X, arrow, box, draw_header, \
-    items, txt
+from fig_speck_design import CARD, CARD_E, CW, FAINT, GUT, INK, LSNN, MUTED, T0, T1, W, X, arrow, box, txt
 
 HERE = Path(__file__).parent
 LSNN_T = "#fcefe7"
@@ -51,30 +50,26 @@ def topology(ax, x, y, w, h, n_in, hidden, n_out, lab):
     di.read_arrow(ax, (cx[3], yb), (cx[3], yc + hs[3] / 2), color=LSNN, lw=0.7)
 
 
-def mem_line(ax, x, y, w, shade=None, window=None, word=None, ahead=None):
+def mem_line(ax, x, y, w, reach=1.3, shade=None, word=None, ahead=None):
+    """The time axis (s, relative to the output) with the span of the synaptic filters (fading bar to `reach`), and
+    the task's own timescale: the M1 lead (shade), a word (bracket) or the look-ahead (grey, after 0)."""
     f = lambda t: x + w * (t - T0) / (T1 - T0)
     ax.plot([f(T0), f(T1)], [y, y], color=FAINT, lw=0.6, zorder=3)
     for t, s in ((-1.2, "−1.2 s"), (-0.8, "−0.8"), (-0.4, "−0.4"), (0.0, "0")):
         ax.plot([f(t)] * 2, [y, y + 0.7], color=FAINT, lw=0.5, zorder=3)
         txt(ax, f(t), y + 1.0, s, size=4.8, color=MUTED, ha="center")
     ax.plot([f(0)] * 2, [y - 3.4, y + 0.7], color=INK, lw=0.7, zorder=4)
-    reach = 1.3 if window is None else -window[0]
     n = 40
     for k in range(n):
         tt = -reach * k / n
         ax.add_patch(Rectangle((f(tt - reach / n), y - 1.9), w * (reach / n) / (T1 - T0), 1.3, fc=LSNN, ec="none",
                                alpha=0.65 * (1 - k / n) + 0.08, zorder=3))
-    if window is None:
-        txt(ax, f(-reach), y - 2.3, "inside the network", size=4.7, color=LSNN_D, va="bottom")
-        if ahead:                                      # a continuous reader whose output lags its target frame
-            ax.add_patch(Rectangle((f(0), y - 1.9), f(ahead) - f(0), 1.3, fc="#e3e6ec", ec="none", zorder=2))
-            txt(ax, f(ahead), y - 2.3, "look-ahead", size=4.7, color=MUTED, ha="right", va="bottom")
-    else:
-        txt(ax, f(-reach) - 0.8, y - 2.4, "memory ends\nat the window", size=4.5, color=LSNN_D, ha="right",
-            va="center")
-        ax.plot([f(window[0])] * 2, [y - 3.0, y + 0.6], color=MUTED, lw=0.6, ls=(0, (2, 1.5)), zorder=4)
-        ax.add_patch(Rectangle((f(0), y - 1.9), f(window[1]) - f(0), 1.3, fc="#e3e6ec", ec="none", zorder=2))
-        txt(ax, f(window[1]), y - 2.3, "look-ahead", size=4.7, color=MUTED, ha="right", va="bottom")
+    txt(ax, f(-reach) - (0.6 if reach < 0.5 else 0), y - (1.2 if reach < 0.5 else 2.3),
+        f"filters to {'1.3 s' if reach > 1 else f'{reach * 1000:.0f} ms'}", size=4.7, color=MUTED,
+        va="center" if reach < 0.5 else "bottom", ha="right" if reach < 0.5 else "left")
+    if ahead:
+        ax.add_patch(Rectangle((f(0), y - 1.9), f(ahead) - f(0), 1.3, fc="#e3e6ec", ec="none", zorder=2))
+        txt(ax, f(ahead), y - 2.3, "look-ahead", size=4.7, color=MUTED, ha="right", va="bottom")
     if shade:
         a, b, lab = shade
         ax.add_patch(Rectangle((f(a), y - 3.4), f(b) - f(a), 1.3, fc="#e3e6ec", ec="none", zorder=2))
@@ -85,48 +80,44 @@ def mem_line(ax, x, y, w, shade=None, window=None, word=None, ahead=None):
 
 
 def core_box(ax, x, y, w, h):
+    """The four mechanisms every task shares."""
     box(ax, x, y, w, h, "white", ec=LSNN, lw=0.7, r=1.8, z=2)
-    txt(ax, x + 2.5, y + 1.6, "One network for every task", size=7.2, weight="bold")
-    panels = [("recurrent layers", "each neuron\nfeeds the others\nat the next step"),
-              ("90% adaptive, 10% not", "a fixed random\n90% of each\nlayer adapts"),
-              ("adaptive threshold", "rises at each\nspike, relaxes\nover 500 ms"),
-              ("synaptic filters", "each input\nsmoothed over\n20 ms to 1.3 s")]
+    heads = ["recurrent layers", "90:10 adaptive to fixed", "adaptive threshold", "synaptic filters"]
     pw = (w - 6) / 4
-    for k, (head, sub) in enumerate(panels):
+    for k, head in enumerate(heads):
         px = x + 3 + k * pw
-        txt(ax, px, y + 6.0, head, size=5.6, weight="bold", color=LSNN_D)
-        gx, gy, gw, gh = px + 0.5, y + 9.4, (h - 11.0) if k < 2 else pw * 0.5, h - 11.0
+        txt(ax, px, y + 1.8, head, size=5.6, weight="bold", color=LSNN_D)
+        gx, gy, gh = px + 0.5, y + 5.6, h - 7.2
         if k == 0:
-            di.recurrent_ring(ax, gx, gy, gw, gh)
+            di.unrolled_recurrence(ax, gx, gy, pw - 6.0, gh)
         elif k == 1:
-            di.alif_grid(ax, gx, gy, gw, gh)
+            di.alif_grid(ax, gx, gy, gh, gh)
+            ax.add_patch(plt.Circle((gx + gh + 2.2, gy + 2.0), 0.6, fc=LSNN, ec=LSNN, lw=0.5, zorder=8))
+            txt(ax, gx + gh + 3.4, gy + 2.0, "adaptive", size=4.6, color=INK, va="center")
+            ax.add_patch(plt.Circle((gx + gh + 2.2, gy + 4.6), 0.6, fc="white", ec=di.PLAIN, lw=0.5, zorder=8))
+            txt(ax, gx + gh + 3.4, gy + 4.6, "fixed", size=4.6, color=INK, va="center")
         elif k == 2:
-            di.threshold_trace(ax, gx, gy + 0.6, gw, gh - 1.2)
-            txt(ax, gx + gw * 0.62, gy - 0.2, "adaptive", size=4.2, color=LSNN_D)
-            txt(ax, gx + gw * 0.72, gy + gh * 0.66, "fixed", size=4.2, color=MUTED)
+            di.threshold_trace(ax, gx, gy + 0.6, pw * 0.62, gh - 2.2)
+            txt(ax, gx + pw * 0.62 + 1.0, gy + 2.0, "relaxes over\n500 ms", size=4.6, color=INK)
         else:
-            di.filter_kernels(ax, gx, gy + 0.6, gw, gh - 1.4)
-            txt(ax, gx + 2.2, gy + gh - 3.2, "20 ms", size=4.2, color=LSNN_D, va="bottom")
-            txt(ax, gx + gw, gy + gh * 0.42, "1.3 s", size=4.2, color=LSNN_D, ha="right", va="bottom")
-        txt(ax, gx + gw + 1.6, gy + 1.0, sub, size=4.8, color=INK)
+            di.filter_kernels(ax, gx, gy + 0.6, pw * 0.62, gh - 2.2)
+            txt(ax, gx + 2.2, gy + gh - 4.4, "20 ms", size=4.2, color=LSNN_D, va="bottom")
+            txt(ax, gx + pw * 0.62, gy + gh * 0.36, "1.3 s", size=4.2, color=LSNN_D, ha="right", va="bottom")
 
 
 COLS = [
-    dict(inp=[(0, "96 channels, spikes as 0/1,\na step every 4 ms")], topo=(96, [256, 256], 2, "velocity"),
-         net=[(0, "2 × 256")], mem=dict(shade=(-0.20, -0.12, "M1 lead")),
-         mtxt=(1, "filters and recurrence span the lead"),
-         read=("velocity", 2), rtxt=(2, "both layers → two leaky stages\n→ a smooth velocity every 4 ms"),
-         train="loso", ttxt=(3, "pre-trained on the other sessions, then\nfine-tuned per session (37.3 → 32.0 mm/s)")),
-    dict(inp=[(3, "96 channels, real spike times at 4 ms,\nscaled by each day’s spread")],
-         topo=(96, [256, 256], 128, "bands"), net=[(0, "2 × 256")], mem=dict(ahead=0.32),
-         mtxt=(1, "filters capped at 300 ms; reads the\nrecording in ten 4 ms steps per output"),
-         read=("spectrum", 1), rtxt=(2, "both layers → one leaky stage\n→ 128 graded bands per frame"),
-         train="noise", ttxt=(0, "squared error plus its frame-to-frame change,\nwith noise and dropout; chosen on validation")),
-    dict(inp=[(2, "256 features (crossings and spike-band\npower), 20 ms steps")],
-         topo=(256, [1024, 1024], 41, "classes"), net=[(1, "2 × 1,024:\nwidth matters\nhere")], mem=dict(word=0.5),
-         mtxt=(1, "recurrence and filters to 1.3 s\ncarry a word"),
-         read=("phonemes", 1), rtxt=(1, "both layers → one leaky stage → 41\nclasses every 80 ms → CTC"),
-         train="days", ttxt=(3, "CTC, all 19 days together; noise, offset\nand dropout as audio")),
+    dict(name="Motor (I, II)", inp="binary", itxt="96 channels\nevery 4 ms", topo=(96, [256, 256], 2, "velocity"),
+         net="2 × 256", mem=dict(reach=1.3, shade=(-0.20, -0.12, "M1 lead")),
+         out="velocity", stages=2, rtxt="both layers, two leaky stages",
+         train="loso", ttxt="pre-trained on the other sessions,\nfine-tuned on each"),
+    dict(name="Audio", inp="sparse", itxt="96 channels\nevery 4 ms, scaled\nper day", topo=(96, [256, 256], 128, "bands"),
+         net="2 × 256", mem=dict(reach=0.3, ahead=0.32),
+         out="spectrum", stages=1, rtxt="both layers, one leaky stage",
+         train="noise", ttxt="squared error and its frame-to-frame\nchange; input noise, dropout"),
+    dict(name="Speech", inp="graded", itxt="256 features\nevery 20 ms, a gain\nper day", topo=(256, [1024, 1024], 41, "classes"),
+         net="2 × 1,024", mem=dict(reach=1.3, word=0.5),
+         out="phonemes", stages=1, rtxt="both layers, one leaky stage, CTC",
+         train="noise", ttxt="CTC loss; input noise, dropout"),
 ]
 
 
@@ -138,60 +129,54 @@ def main():
     ax.set_xlim(0, W)
     ax.set_ylim(H, 0)
     ax.axis("off")
-    end_demands = draw_header(ax)
 
-    sy = end_demands + 4.0
-    cy, ch = sy + 2.5, 26.0
-    rows, y = {}, cy + ch + 5.5
-    for k, h in (("in", 7.0), ("net", 22.0), ("mem", 11.6), ("read", 15.5), ("train", 15.0)):
+    sy = 1.0
+    cy, ch = sy + 1.5, 22.0
+    rows, y = {}, cy + ch + 11.0
+    for k, h in (("in", 9.0), ("net", 17.0), ("mem", 9.0), ("read", 13.0), ("train", 11.5)):
         rows[k] = (y, h)
         y += h + 1.6
     sh = y + 0.4 - sy
     box(ax, 0.5, sy, W - 1.0, sh, LSNN_T, ec=LSNN_T, r=2.5, z=0)
-    txt(ax, 1.2, sy + 2.2, "LSNN", size=8.2, weight="bold", color=LSNN)
+    txt(ax, 1.2, cy + 0.8, "LSNN", size=8.2, weight="bold", color=LSNN)
+    txt(ax, 1.2, cy + 5.2, "shared by\nevery task", size=5.1, color=MUTED)
     core_box(ax, GUT, cy, W - GUT - 1.5, ch)
-    labels = {"in": ("Input", ""), "net": ("Network", ""), "mem": ("Memory", ""), "read": ("Readout", ""),
-              "train": ("Training", "")}
-    for k, (a, b) in labels.items():
-        y0 = rows[k][0]
-        txt(ax, 1.2, y0 + 0.2, a, size=6.0, weight="bold")
-        if b:
-            txt(ax, 1.2, y0 + 3.1, b, size=5.1, color=MUTED)
-    top, bot = rows["in"][0] - 2.4, rows["train"][0] + rows["train"][1] + 1.0
+    for k, a in {"in": "Input", "net": "Network", "mem": "Memory", "read": "Readout", "train": "Training"}.items():
+        txt(ax, 1.2, rows[k][0] + 0.2, a, size=6.0, weight="bold")
+    top, bot = rows["in"][0] - 7.0, rows["train"][0] + rows["train"][1] + 1.0
     for i, c in enumerate(COLS):
         x = X(i)
         arrow(ax, x + CW / 2, cy + ch, x + CW / 2, top - 0.3, color=LSNN)
         box(ax, x, top, CW, bot - top, CARD, ec=CARD_E, lw=0.5, r=1.6, z=1)
+        txt(ax, x + 2.0, top + 1.6, c["name"], size=7.0, weight="bold")
         for k in ("net", "mem", "read", "train"):
             ax.plot([x + 2.0, x + CW - 2.0], [rows[k][0] - 1.0] * 2, color="#eceef2", lw=0.5, zorder=2)
-        items(ax, x + 2.0, rows["in"][0], c["inp"], LSNN, size=5.6)
+        y0 = rows["in"][0]
+        di.channel_input(ax, x + 2.0, y0 + 0.3, 28.0, 7.0, kind=c["inp"], seed=20 + i)
+        txt(ax, x + 32.0, y0 + 0.3, c["itxt"], size=5.3)
         y0, h0 = rows["net"]
-        topology(ax, x + 2.0, y0, 28, h0, *c["topo"])
-        items(ax, x + 32.0, y0 + 8.0, c["net"], LSNN, size=5.6)
+        topology(ax, x + 2.0, y0 - 1.0, 28, h0, *c["topo"])
+        txt(ax, x + 34.0, y0 + 6.0, c["net"], size=5.6)
         y0 = rows["mem"][0]
         mem_line(ax, x + 2.0, y0 + 4.6, CW - 4.0, **c["mem"])
-        items(ax, x + 2.0, y0 + 7.3, [c["mtxt"]], LSNN, size=5.3)
         y0 = rows["read"][0]
-        kind, stages = c["read"]
-        if kind == "velocity":
-            di.smooth_cascade(ax, x + 2.0, y0, CW - 4.0, 8.0, stages=2, out=None)
-        elif kind == "spectrum":
-            xe = di.smooth_cascade(ax, x + 2.0, y0, 22.0, 8.0, stages=1, trace=False)
-            di.spectrogram(ax, xe + 0.8, y0 + 0.6, CW - (xe + 0.8 - x) - 2.0, 7.0)
+        xe = di.trace_readout(ax, x + 2.0, y0, 18.0, 7.5, stages=c["stages"])
+        di.arr(ax, (xe + 0.8, y0 + 3.8), (xe + 3.4, y0 + 3.8))
+        txt(ax, xe + 2.1, y0 + 3.0, "Σ", size=5.0, color=MUTED, ha="center", va="bottom")
+        ox, ow = xe + 4.2, CW - (xe + 4.2 - x) - 2.0
+        if c["out"] == "velocity":
+            tt = np.linspace(0, 1, 60)
+            v = 0.6 * np.sin(2 * np.pi * 1.2 * tt) + 0.3 * np.sin(2 * np.pi * 2.6 * tt + 1)
+            ax.plot(ox + ow * tt, y0 + 3.8 - 2.6 * v, color=INK, lw=0.9, zorder=8)
+        elif c["out"] == "spectrum":
+            di.spectrogram(ax, ox, y0 + 0.4, ow, 7.0)
         else:
-            xe = di.smooth_cascade(ax, x + 2.0, y0, 22.0, 8.0, stages=1, trace=False)
-            di.phoneme_scores(ax, xe + 0.8, y0 + 0.3, CW - (xe + 0.8 - x) - 2.0, 9.0)
-        items(ax, x + 2.0, y0 + 9.6, [c["rtxt"]], LSNN, size=5.3)
+            di.phoneme_scores(ax, ox, y0, ow, 9.0)
+        txt(ax, x + 2.0, y0 + 9.6, c["rtxt"], size=5.3)
         y0 = rows["train"][0]
-        if c["train"] == "loso":
-            di.loso(ax, x + 2.0, y0, CW - 4.0, 7.0)
-        elif c["train"] == "noise":
-            di.noise_dropout(ax, x + 2.0, y0, CW - 4.0, 7.0)
-        else:
-            di.day_gains(ax, x + 2.0, y0, CW - 4.0, 7.0)
-        items(ax, x + 2.0, y0 + 8.6, [c["ttxt"]], LSNN, size=5.3)
-    end = sy + sh
-    Hn = end + 1.5                                       # the figure ends with the band (no closing note)
+        (di.loso if c["train"] == "loso" else di.noise_dropout)(ax, x + 2.0, y0, CW - 4.0, 7.0)
+        txt(ax, x + 2.0, y0 + 7.6, c["ttxt"], size=5.3)
+    Hn = sy + sh + 1.5
     fig.set_size_inches(W * style.MM, Hn * style.MM)
     ax.set_ylim(Hn, 0)
     print("layout bottom (mm):", round(Hn, 1))
