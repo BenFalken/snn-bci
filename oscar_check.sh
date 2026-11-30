@@ -27,7 +27,15 @@ ended=0; declare -A NOTRUN=()
 for m in Neil Gomez; do
   R=$SNNBCI_OSCAR_HOME/scratch/audio_intel_$m
   declare -A Q=()
-  while read -r task t st; do Q[$task]="$st $t"; done < <(squeue -u "$USER" -h -n "AUDIO_INTEL_${m:0:1}" -o "%K %M %T" 2>/dev/null)
+  # a waiting array is one squeue line with a range of tasks ("5,7-8,10" or "[5,7-8,10]%4"): expand it
+  while read -r task t st; do
+    task=${task%%\%*}; task=${task#[}; task=${task%]}
+    IFS=, read -ra parts <<< "$task"
+    for p in "${parts[@]}"; do
+      if [[ $p == *-* ]]; then for k in $(seq "${p%-*}" "${p#*-}"); do Q[$k]="$st $t"; done
+      else Q[$p]="$st $t"; fi
+    done
+  done < <(squeue -u "$USER" -h -r -n "AUDIO_INTEL_${m:0:1}" -o "%K %M %T" 2>/dev/null)
   echo "$m"
   for i in "${!RUNS[@]}"; do
     n=${RUNS[$i]}; d="$R/$n"; seed=${n##*_s}
