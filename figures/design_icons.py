@@ -318,3 +318,22 @@ def trace_readout(ax, x, y, w, h, stages=1, color=LSNN, n=3, seed=4):
             ax.plot([X(k)] * 2, [base, base - 0.9], color=INK, lw=0.5, zorder=8)
         ax.plot([X(k) for k in range(T)], base - (dy - 0.8) * tr, color=color, lw=0.7, zorder=9)
     return x + w
+
+
+def recurrence_snapshots(ax, x, y, w, h, color=LSNN, n=4):
+    """One recurrent layer at two steps: the neurons that spiked at t - 1 (filled) send their spikes to every neuron of
+    the same layer at t (orange fan), which also receives that step's input (grey)."""
+    r = 0.95
+    ya = [y + 1.4 + k * (h - 6.0) / (n - 1) for k in range(n)]
+    xa, xb = x + 3.0, x + w * 0.58
+    fired = {0, 2}
+    for i in fired:                                   # previous step's spikes -> every neuron now
+        for j in range(n):
+            arr(ax, (xa + r, ya[i]), (xb - r - 0.15, ya[j]), color=color, lw=0.55, head=1.5)
+    for i, yy in enumerate(ya):
+        ax.add_patch(Circle((xa, yy), r, fc=color if i in fired else "white", ec=color, lw=0.7, zorder=8))
+        ax.add_patch(Circle((xb, yy), r, fc="white", ec=color, lw=0.7, zorder=8))
+        arr(ax, (xb + 4.2, yy), (xb + r + 0.2, yy), color=FAINT, lw=0.5, head=1.5)       # this step's input
+    t(ax, xb + 4.5, (ya[0] + ya[-1]) / 2, "input", size=4.4, color=MUTED, va="center")
+    t(ax, xa, y + h - 2.2, "step t − 1", size=4.4, color=INK, ha="center")
+    t(ax, xb, y + h - 2.2, "step t", size=4.4, color=INK, ha="center")

@@ -15,7 +15,7 @@ from matplotlib.patches import Rectangle
 
 import style
 import design_icons as di
-from fig_speck_design import CARD, CARD_E, CW, FAINT, GUT, INK, LSNN, MUTED, T0, T1, W, X, arrow, box, txt
+from fig_speck_design import CARD, CARD_E, CW, FAINT, GUT, INK, LSNN, MUTED, T0, T1, W, X, arrow, box, raster, txt
 
 HERE = Path(__file__).parent
 LSNN_T = "#fcefe7"
@@ -48,6 +48,17 @@ def topology(ax, x, y, w, h, n_in, hidden, n_out, lab):
     yb = yc + max(hs[1], hs[2]) / 2 + 2.0              # under the layer-size labels
     ax.plot([cx[1], cx[1], cx[3]], [yc + hs[1] / 2, yb, yb], color=LSNN, lw=0.7, zorder=6, solid_joinstyle="round")
     di.read_arrow(ax, (cx[3], yb), (cx[3], yc + hs[3] / 2), color=LSNN, lw=0.7)
+
+
+def graded_cells(ax, x, y, w, h, seed=0, nx=34, ny=6):
+    """The speech features as the same grid of input lines, each cell shaded by its value."""
+    rng = np.random.default_rng(seed)
+    v = np.clip(rng.normal(0.35, 0.28, (ny, nx)), 0, 1)
+    dx, dy = w / nx, h / ny
+    for j in range(ny):
+        for i in range(nx):
+            ax.add_patch(Rectangle((x + i * dx + 0.12, y + j * dy + 0.12), dx - 0.24, dy - 0.24, fc=LSNN, ec="none",
+                                   alpha=0.08 + 0.85 * v[j, i], zorder=4))
 
 
 def mem_line(ax, x, y, w, reach=1.3, shade=None, word=None, ahead=None):
@@ -89,7 +100,7 @@ def core_box(ax, x, y, w, h):
         txt(ax, px, y + 1.8, head, size=5.6, weight="bold", color=LSNN_D)
         gx, gy, gh = px + 0.5, y + 5.6, h - 7.2
         if k == 0:
-            di.unrolled_recurrence(ax, gx, gy, pw - 6.0, gh)
+            di.recurrence_snapshots(ax, gx, gy, pw - 8.0, gh)
         elif k == 1:
             di.alif_grid(ax, gx, gy, gh, gh)
             ax.add_patch(plt.Circle((gx + gh + 2.2, gy + 2.0), 0.6, fc=LSNN, ec=LSNN, lw=0.5, zorder=8))
@@ -152,7 +163,11 @@ def main():
         for k in ("net", "mem", "read", "train"):
             ax.plot([x + 2.0, x + CW - 2.0], [rows[k][0] - 1.0] * 2, color="#eceef2", lw=0.5, zorder=2)
         y0 = rows["in"][0]
-        di.channel_input(ax, x + 2.0, y0 + 0.3, 28.0, 7.0, kind=c["inp"], seed=20 + i)
+        if c["inp"] == "graded":
+            graded_cells(ax, x + 2.0, y0 + 0.3, 28.0, 6.5, seed=20 + i)
+        else:
+            raster(ax, x + 2.0, y0 + 0.3, 28.0, 6.5, 0.062 if c["inp"] == "binary" else 0.10, seed=10 + i,
+                   color=LSNN)
         txt(ax, x + 32.0, y0 + 0.3, c["itxt"], size=5.3)
         y0, h0 = rows["net"]
         topology(ax, x + 2.0, y0 - 1.0, 28, h0, *c["topo"])
