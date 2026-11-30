@@ -46,9 +46,10 @@ SYLLABLES = {"two": 1, "zoo": 1, "moo": 1, "cool": 1, "good": 1, "tree": 1, "fue
              "bloop": 1, "pop": 1, "goop": 1}
 
 
-def test_words(paths, n, seed=0, every=False):
+def test_words(paths, n, seed=0, every=False, pick=None, per_word=1):
     """(word, date, first row, end row) in the test window rows: one instance per word, n words in random order; with
-    every, all test instances, short words first (by syllables, then alphabetically)."""
+    every, all test instances, short words first (by syllables, then alphabetically); with pick (a list of words), the
+    first per_word instances (in the fixed random order) of each picked word, in the order given."""
     rows = [r for r in csv.DictReader(open(paths.prep / "epochs.csv")) if r["split"] == "test"]
     base = min(int(r["frame_start"]) for r in rows) - g.SAMPLES_BEFORE      # window i targets frame i + 8
     n_test = len(np.load(paths.pipeline / "window_targets_test.npy", mmap_mode="r"))
@@ -57,8 +58,12 @@ def test_words(paths, n, seed=0, every=False):
     for i in rng.permutation(len(rows)):
         r = rows[i]
         a, b = int(r["frame_start"]) - g.SAMPLES_BEFORE - base, int(r["frame_end"]) - g.SAMPLES_BEFORE - base
-        if (every or r["word"] not in first) and 0 <= a and b <= n_test:
-            first[(r["word"], i) if every else r["word"]] = (r["word"], r["date"], a, b)
+        if pick and r["word"] not in pick:
+            continue
+        if (every or pick or r["word"] not in first) and 0 <= a and b <= n_test:
+            first[(r["word"], i) if every or pick else r["word"]] = (r["word"], r["date"], a, b)
+    if pick:
+        return [w for word in pick for w in [v for k, v in first.items() if k[0] == word][:per_word]]
     if every:
         return sorted(first.values(), key=lambda w: (SYLLABLES.get(w[0], 9), w[0], w[1], w[2]))
     return list(first.values())[:n]
@@ -85,6 +90,9 @@ def main():
     pa.add_argument("--ann", default="gru_rnn", choices=sorted(ANN))
     pa.add_argument("--words", type=int, default=8)
     pa.add_argument("--all", action="store_true", help="every test instance of every word, short words first")
+    pa.add_argument("--pick", default=None, help="comma-separated words to show, in this order (e.g. the "
+                    "multisyllabic ones: banana,sequence,quality,victory,reflection,laboratory)")
+    pa.add_argument("--per-word", type=int, default=1, help="with --pick: test instances shown per word")
     pa.add_argument("--within", action="store_true",
                     help="GRU and LSTM lanes, each scored by spectral match within the word's sound (fidelity figure panel c)")
     pa.add_argument("--output", default=str(HERE / "figures" / "video_audio_words.mp4"))
@@ -137,7 +145,8 @@ def main():
     assert len(preds["speck"]) == len(targets), (len(preds["speck"]), len(targets))
     tmp = tempfile.mkdtemp(prefix="paper_audio_words_video_")
     clips = []
-    for i, (word, date, wa, wb) in enumerate(test_words(paths, a.words, every=a.all)):
+    for i, (word, date, wa, wb) in enumerate(test_words(paths, a.words, every=a.all,
+                                                     pick=a.pick.split(",") if a.pick else None, per_word=a.per_word)):
         if a.within:
             s, e, mask = first_utterance(targets, wa, wb, CLIP)
             scores = {n: cf.spectral_r(targets[s:e][mask], preds[n][s:e][mask]) for n, _ in lanes}
