@@ -1,0 +1,21 @@
+# EXPLORATORY (2026-11-30), not a final model: Speck round Y, built on FS3 (the chip network: 48 channels x 9 delays
+# [0,4,6,7,8,9,10,12,16] of the 17-frame window, 4 ms input timing, soft reset, floor -3, frame-to-frame loss weight 1).
+# Re-scored on word ID, the older 40 ms recipe gave 96 ch x 5 central delays = 48 x 9 (Neil 0.25 vs 0.26, Gomez 0.21
+# vs 0.19), but that was never tried with 4 ms input timing, where tightly timed activity near the sound may count
+# more. Speck has no dropout, noise or weight decay, so there is no regularization to lighten. One change per variant:
+#   WSC  all 96 channels x frames 6..10 (-80..+80 ms around the window centre), 480 chip inputs
+#   WSP  all 96 channels x frames 4,6,8,10,12 (-160..+160 ms, 80 ms apart), 480 chip inputs
+#   WSS  FS3 with the checkpoint chosen (and training stopped) on validation loss including the frame-to-frame term
+#        (train.select_deriv; the Speck counterpart of round X's WLXS)
+# Rule (before test is looked at): validation word ID (chip model, readout refit) above FS3's for both monkeys, band r
+# drop <= 0.01. Trained on the Mac (audio/speck/speck_y.sh); outputs next to round W's in final_results/audio_intel.
+# name | config | --set overrides
+WSC_96x5_centre_s1337 | audio_speck | model.input.n_delays=0 model.readout.stages=1 data.features=features_4ms_counts.npy model.input.encoding=fine model.layers.reset=soft model.layers.min_vmem=-3 train.deriv_weight=1.0 model.input.n_channels=96 model.input.delays=[6,7,8,9,10] train.seed=1337
+WSP_96x5_spread_s1337 | audio_speck | model.input.n_delays=0 model.readout.stages=1 data.features=features_4ms_counts.npy model.input.encoding=fine model.layers.reset=soft model.layers.min_vmem=-3 train.deriv_weight=1.0 model.input.n_channels=96 model.input.delays=[4,6,8,10,12] train.seed=1337
+WSS_select_s1337 | audio_speck | model.input.n_delays=0 model.readout.stages=1 data.features=features_4ms_counts.npy model.input.encoding=fine model.layers.reset=soft model.layers.min_vmem=-3 train.deriv_weight=1.0 model.input.delays=[0,4,6,7,8,9,10,12,16] train.select_deriv=true train.seed=1337
+WSC_96x5_centre_s11 | audio_speck | model.input.n_delays=0 model.readout.stages=1 data.features=features_4ms_counts.npy model.input.encoding=fine model.layers.reset=soft model.layers.min_vmem=-3 train.deriv_weight=1.0 model.input.n_channels=96 model.input.delays=[6,7,8,9,10] train.seed=11
+WSP_96x5_spread_s11 | audio_speck | model.input.n_delays=0 model.readout.stages=1 data.features=features_4ms_counts.npy model.input.encoding=fine model.layers.reset=soft model.layers.min_vmem=-3 train.deriv_weight=1.0 model.input.n_channels=96 model.input.delays=[4,6,8,10,12] train.seed=11
+WSS_select_s11 | audio_speck | model.input.n_delays=0 model.readout.stages=1 data.features=features_4ms_counts.npy model.input.encoding=fine model.layers.reset=soft model.layers.min_vmem=-3 train.deriv_weight=1.0 model.input.delays=[0,4,6,7,8,9,10,12,16] train.select_deriv=true train.seed=11
+WSC_96x5_centre_s99 | audio_speck | model.input.n_delays=0 model.readout.stages=1 data.features=features_4ms_counts.npy model.input.encoding=fine model.layers.reset=soft model.layers.min_vmem=-3 train.deriv_weight=1.0 model.input.n_channels=96 model.input.delays=[6,7,8,9,10] train.seed=99
+WSP_96x5_spread_s99 | audio_speck | model.input.n_delays=0 model.readout.stages=1 data.features=features_4ms_counts.npy model.input.encoding=fine model.layers.reset=soft model.layers.min_vmem=-3 train.deriv_weight=1.0 model.input.n_channels=96 model.input.delays=[4,6,8,10,12] train.seed=99
+WSS_select_s99 | audio_speck | model.input.n_delays=0 model.readout.stages=1 data.features=features_4ms_counts.npy model.input.encoding=fine model.layers.reset=soft model.layers.min_vmem=-3 train.deriv_weight=1.0 model.input.delays=[0,4,6,7,8,9,10,12,16] train.select_deriv=true train.seed=99
