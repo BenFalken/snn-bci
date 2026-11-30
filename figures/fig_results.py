@@ -141,6 +141,7 @@ def main():
             fig_final.SETS[exp] = (decs,) + tuple(fig_final.SETS[exp][1:])
         # phoneme error above 1 (one Wiener filter sentence, 1.1) is drawn at the edge, 1.0, so every panel has one scale
         shown = fid.assign(value=np.where(fid.metric == "per", np.minimum(fid.value, 1.0), fid.value))
+        shown = shown[shown.decoder != "speck_float"]       # Speck on the chip only: no software-model diamond (2026-11-29)
         fig_final.fidelity(ax, exp, shown, False)
         # one scale for every panel (2026-11-29): correlations on 0-1, phoneme error on 0-1 (flipped, lower is better),
         # the same 0.2 ticks, so differences read the same in every task
