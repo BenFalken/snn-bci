@@ -1,25 +1,28 @@
 #!/bin/bash
 # What is running on Oscar and what needs doing (2026-11-29). From anywhere on Oscar:  bash ~/snn-bci/oscar_check.sh
-# Only the open work: audio round W (EXPLORATORY, audio/speck/runs_intel.txt). Finished rounds (motor soft reset,
+# Only the open work: audio round X (EXPLORATORY, audio/speck/runs_intel2.txt; RUNS_LIST=audio/speck/runs_intel.txt for round W). Finished rounds (motor soft reset,
 # speech R2 / 23 / 24, Jenkins) were dropped from this script; their results are in ~/Downloads/oscar_job_log.md on
 # the Mac and in this file's git history.
 #
 # Per run: state, time used (24 h limit), last epoch, best training r_valid against its base run (LS1 for the LSNN
-# variants WL*, FS3 for the Speck variant WS3; same seed). r_valid is only a progress signal: the decision is word
+# variants WL*, FS3 for the Speck variant WS3, WLT for round X; same seed). r_valid is only a progress signal: the decision is word
 # identification on validation, computed on the Mac (intel_eval.sh).
 source "$(dirname "$0")/snnbci_env.sh" >/dev/null 2>&1
-LIST="$(dirname "$0")/audio/speck/runs_intel.txt"
+RL=${RUNS_LIST:-audio/speck/runs_intel2.txt}                        # round X (round W: RUNS_LIST=audio/speck/runs_intel.txt)
+LIST="$(dirname "$0")/$RL"; RND=$([[ $RL == *intel2* ]] && echo X || echo W)
 mapfile -t RUNS < <(grep -v '^[[:space:]]*\(#\|$\)' "$LIST" | cut -d'|' -f1 | xargs -n1)
 # best r_valid of the base runs (snn-decoders/runs/audio_fine_<M>/{LS1_fine,FS3_soft_floor3}_s<seed>/train.log)
 declare -A BASE=([Neil_LS1_1337]=0.685 [Neil_LS1_11]=0.671 [Neil_LS1_99]=0.696
                  [Gomez_LS1_1337]=0.709 [Gomez_LS1_11]=0.696 [Gomez_LS1_99]=0.697
                  [Neil_FS3_1337]=0.659 [Neil_FS3_11]=0.659 [Neil_FS3_99]=0.654
-                 [Gomez_FS3_1337]=0.668 [Gomez_FS3_11]=0.691 [Gomez_FS3_99]=0.689)
+                 [Gomez_FS3_1337]=0.668 [Gomez_FS3_11]=0.691 [Gomez_FS3_99]=0.689
+                 [Neil_WLT_1337]=0.702 [Neil_WLT_11]=0.700 [Neil_WLT_99]=0.700
+                 [Gomez_WLT_1337]=0.734 [Gomez_WLT_11]=0.730 [Gomez_WLT_99]=0.733)
 
 echo "== your jobs"
 squeue -u "$USER" -h -o "%.20i %.12j %.2t %.10M %R" 2>/dev/null | head -40
 echo
-echo "== audio round W: state, time used (limit 24 h) | last epoch | best r_valid (base run's best)"
+echo "== audio round $RND: state, time used | last epoch | best r_valid (base run's best)"
 ended=0; declare -A NOTRUN=()
 for m in Neil Gomez; do
   R=$SNNBCI_OSCAR_HOME/scratch/audio_intel_$m
@@ -28,7 +31,7 @@ for m in Neil Gomez; do
   echo "$m"
   for i in "${!RUNS[@]}"; do
     n=${RUNS[$i]}; d="$R/$n"; seed=${n##*_s}
-    base=$([[ $n == WS* ]] && echo FS3 || echo LS1); b=${BASE[${m}_${base}_${seed}]}
+    base=$([[ $n == WS* ]] && echo FS3 || { [[ $n == WLX* ]] && echo WLT || echo LS1; }); b=${BASE[${m}_${base}_${seed}]}
     if [ -f "$d/done" ]; then state="done"
     elif [ -n "${Q[$i]}" ]; then state=$(echo "${Q[$i]}" | awk '{print tolower($1)", "$2}')
     elif [ -f "$d/best.pt" ]; then state="STOPPED (best.pt kept)"; ended=$((ended + 1))
@@ -45,15 +48,15 @@ done
 echo
 echo "== what to do"
 if squeue -u "$USER" -h -n AUDIO_INTEL_N,AUDIO_INTEL_G 2>/dev/null | grep -q .; then
-  echo "- Round W is still running: nothing to do, check back later. Runs that reach 24 h are stopped by Slurm;"
-  echo "  that is fine (best.pt is kept and scored with PARTIAL=1)."
+  echo "- Round $RND is still running: nothing to do, check back later. Runs stopped by their time limit keep their"
+  echo "  best.pt and are scored with PARTIAL=1."
 else
-  echo "- Round W has nothing left in the queue. On the Mac, in your own Terminal:"
-  echo "    cd ~/Documents/GitHub/snn-bci && PARTIAL=1 bash audio/speck/intel_eval.sh"
+  echo "- Round $RND has nothing left in the queue. On the Mac, in your own Terminal:"
+  echo "    cd ~/Documents/GitHub/snn-bci && PARTIAL=1 RUNS_LIST=$RL bash audio/speck/intel_eval.sh"
 fi
 for m in "${!NOTRUN[@]}"; do
   echo "- $m: run(s) ${NOTRUN[$m]} never started or failed at once (see '!!'). After fixing the cause:"
-  echo "    cd ~/snn-bci && ARRAY=${NOTRUN[$m]} MONKEYS=$m bash audio/speck/submit_intel.sh"
+  echo "    cd ~/snn-bci && RUNS_LIST=$RL ARRAY=${NOTRUN[$m]} MONKEYS=$m bash audio/speck/submit_intel.sh  (width runs: CPUS=8 TIME=72:00:00)"
 done
-[ "$ended" -gt 0 ] && echo "- $ended run(s) stopped without 'done' (24 h limit, unless a '!!' line says otherwise): no action needed."
+[ "$ended" -gt 0 ] && echo "- $ended run(s) stopped without 'done' (time limit, unless a '!!' line says otherwise): no action needed."
 exit 0

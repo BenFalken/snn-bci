@@ -284,8 +284,14 @@ class Experiment:
             y = model(torch.as_tensor(self.rec[:end], device=dev)[None])[0].cpu().numpy()[lag:]
             start = n['train'] + (n['valid'] if split == 'test' else 0)
             p, Y = y[start:start + n[split]], self.windows[split][1]
-        return float(((p - Y) ** 2).mean()), {f'mse_{split}': float(((p - Y) ** 2).mean()),
-                                              f'r_{split}': tasks.mean_correlation(Y, p)}
+        mse = float(((p - Y) ** 2).mean())
+        metrics = {f'mse_{split}': mse, f'r_{split}': tasks.mean_correlation(Y, p)}
+        w = self.T.get('deriv_weight', 0.0)
+        if self.T.get('select_deriv') and w:                         # select (and stop) on the training objective:
+            d = float(((np.diff(p, axis=0) - np.diff(Y, axis=0)) ** 2).mean())   # + the frame-to-frame term
+            metrics[f'deriv_{split}'] = d
+            return mse + w * d, metrics
+        return mse, metrics
 
 
 # ------------------------------------------------------------------------------------------------- the loop

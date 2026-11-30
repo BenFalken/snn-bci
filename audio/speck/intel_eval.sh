@@ -12,7 +12,7 @@ set -o pipefail
 SD=$(cd "$(dirname "$0")/../.." && pwd); cd "$SD"
 REMOTE="$SNNBCI_OSCAR_USER@ssh.ccv.brown.edu"
 OUT=$SNNBCI_WORKSPACE/final_results/audio_intel; mkdir -p "$OUT"
-LIST=audio/speck/runs_intel.txt
+LIST=${RUNS_LIST:-audio/speck/runs_intel.txt}       # round X: RUNS_LIST=audio/speck/runs_intel2.txt
 for m in ${MONKEYS:-Neil Gomez}; do
   [ "${FETCH:-1}" = 1 ] && rsync -av --include='*/' --include='best.pt' --include='train.log' --include='done' --exclude='*' \
       "$REMOTE:$SNNBCI_OSCAR_HOME/scratch/audio_intel_$m/" "$SNNBCI_SNN_RUNS/audio_intel_$m/"
