@@ -139,7 +139,16 @@ def main():
         if AEGRU and exp == "motor1" and (fid.decoder == "aegru").any():      # the re-implemented state of the art: a reference
             decs = [d for d in fig_final.SETS[exp][0] if d != "aegru"] + ["aegru"]   # too, but set apart (no code)
             fig_final.SETS[exp] = (decs,) + tuple(fig_final.SETS[exp][1:])
-        fig_final.fidelity(ax, exp, fid, False)
+        # phoneme error above 1 (one Wiener filter sentence, 1.1) is drawn at the edge, 1.0, so every panel has one scale
+        shown = fid.assign(value=np.where(fid.metric == "per", np.minimum(fid.value, 1.0), fid.value))
+        fig_final.fidelity(ax, exp, shown, False)
+        # one scale for every panel (2026-11-29): correlations on 0-1, phoneme error on 0-1 (flipped, lower is better),
+        # the same 0.2 ticks, so differences read the same in every task
+        ax.set_yticks(np.arange(0, 1.01, 0.2))
+        if fig_final.SETS[exp][3]:
+            ax.set_ylim(-0.02, 1.0)
+        else:
+            ax.set_ylim(1.0, -0.02)
     grid("fig_results_fidelity", fidelity_with_aegru, fid, h=150)
     grid("fig_results_latency", with_use(fig_final.latency, eff), eff, h=140)
     grid("fig_results_energy", estimate_panel, None, h=140)

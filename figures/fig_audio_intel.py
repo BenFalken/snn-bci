@@ -68,15 +68,14 @@ def main():
     fig, axes = plt.subplots(2, 2, figsize=(style.DOUBLE, 100 * style.MM))
     axes = axes.ravel()
     panel(axes[0], per_seed(it, "band_r"), "band_r", "mel-band correlation", "Paper's metric")
-    axes[0].set_ylim(0, 0.75)
     panel(axes[1], per_seed(it, "word_id"), "word_id", "words identified (share)", "Word identification",
           ref="truth", chance=1 / 23)
-    axes[1].set_ylim(0, 1.05)
     panel(axes[2], per_seed(it, "margin"), "margin", "own word minus other words (r)", "Word specificity",
           ref="truth")
-    axes[2].set_ylim(0, 0.75)
     panel(axes[3], per_seed(es, "estoi"), "estoi", "ESTOI", "Intelligibility (ESTOI)")
-    axes[3].set_ylim(0, 0.4)
+    for ax in axes:                                   # one 0-1 scale in every panel, as the fidelity figure
+        ax.set_ylim(0, 1.0)
+        ax.set_yticks(np.arange(0, 1.01, 0.2))
     for ax, l in zip(axes, "abcd"):
         style.panel_label(ax, l, x=-0.16)
     fig.tight_layout(w_pad=6, h_pad=1.5)
