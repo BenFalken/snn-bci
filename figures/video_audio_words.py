@@ -99,6 +99,8 @@ def main():
                     "cohort's; for ALLWORDS_NOVEL_DAYNORM, results_audio_novel/preds_<subject>_<seed>/.../chip_refit.npy)")
     pa.add_argument("--lsnn-preds", default=None, help="the LSNN lane's test predictions instead of the pipeline's "
                     "(e.g. the 4 ms LSNN: final_results/audio_fine/<subject>_LS1_fine_<seed>/preds/test.npy)")
+    pa.add_argument("--extra", action="append", default=[], metavar="NAME=LABEL=PATH",
+                    help="one more lane after the LSNN, from its test predictions (e.g. a retrained LSNN); repeatable")
     pa.add_argument("--note", default=None, help="text added to every clip's title (e.g. which networks are shown)")
     a = pa.parse_args()
     a.output = str(Path(a.output) if Path(a.output).is_absolute() else START / a.output)
@@ -117,6 +119,13 @@ def main():
     preds = {n: np.load(paths.pipeline / f"{dec}_predict_test.npy") for n, dec in lanes if n != "speck"}
     if a.lsnn_preds and "lsnn" in preds:
         preds["lsnn"] = np.load(a.lsnn_preds)
+    for k, spec in enumerate(a.extra):                       # extra lanes, placed right after the LSNN
+        name, label, path = spec.split("=", 2)
+        preds[name] = np.load(path)
+        style.LABEL[name] = label.replace("\\n", "\n")
+        style.COLOR.setdefault(name, ["#8B2E00", "#5A1E00"][k % 2])
+        at = next((j + 1 for j, (n, _) in enumerate(lanes) if n == "lsnn"), len(lanes))
+        lanes.insert(at + k, (name, None))
     for n, v in preds.items():
         assert len(v) == len(targets), f"{n}: {len(v)} test rows, the targets have {len(targets)}"
     # the chip's Hidden 3 spikes read by the readout refitted to the chip's firing on the training stream (the final
