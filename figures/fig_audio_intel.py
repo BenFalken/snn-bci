@@ -1,11 +1,11 @@
 """
 Audio: does the decoded sound carry the word? The paper's band correlation against three measures of what makes a word
-recognizable, on the test utterances (81: 44 monkey N, 37 monkey G; vocabulary of 23 words, novel ones included).
+recognizable, on the test utterances of both monkeys (collect_final.AUDIO_COHORT).
 
     (a) band r            the reference paper's metric (per-utterance, Fisher-averaged over the 128 bands)
     (b) word ID           closed-vocabulary identification: the decoded utterance is matched against the true training
                           mel spectrograms of every word (best of +-6 frames of shift, mean of each word's 3 best
-                          templates); chance 1/23. Dashed: the true spectrogram; dotted: loudness alone.
+                          templates); chance 1/vocabulary size. Dashed: the true spectrogram; dotted: loudness alone.
     (c) word specificity  correlation with its own utterance's truth minus the mean with the other test utterances'
                           (both resampled to 20 time points, z-scored): how much of the output is this word's, not any word's
     (d) ESTOI             of the Griffin-Lim resynthesis, against the true spectrogram resynthesized the same way
@@ -69,7 +69,7 @@ def main():
     axes = axes.ravel()
     panel(axes[0], per_seed(it, "band_r"), "band_r", "mel-band correlation", "Paper's metric")
     panel(axes[1], per_seed(it, "word_id"), "word_id", "words identified (share)", "Word identification",
-          ref="truth", chance=1 / 23)
+          ref="truth", chance=1 / it.vocab.max())
     panel(axes[2], per_seed(it, "margin"), "margin", "own word minus other words (r)", "Word specificity",
           ref="truth")
     panel(axes[3], per_seed(es, "estoi"), "estoi", "ESTOI", "Intelligibility (ESTOI)")

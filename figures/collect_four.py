@@ -84,7 +84,7 @@ def audio_rows():
     """The final audio decoders, both monkeys, every test utterance (collect_audio_fidelity.py -> data/audio_fidelity.csv);
     group = the monkey."""
     t = pd.read_csv(HERE / "data" / "audio_fidelity.csv")
-    t = t[t.decoder != "speck_chip_trained"]
+    t = t[~t.decoder.isin(["speck_chip_trained", "speck_model"])]
     rows = []
     for r in t.itertuples():
         g = r.monkey.lower()

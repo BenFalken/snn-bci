@@ -5,7 +5,8 @@ correlation over the word's frames, Fisher-averaged) and our within-sound spectr
 Cohort and decoders as collect_final (AUDIO_COHORT, the 20-word vocabulary): the reference decoders from the cohort's
 pipeline folder; lsnn = the final LSNN streamed over the recording, speck = the Speck SNN on the devkit with its readout
 refitted to the chip model's spikes, speck_float = the same networks in software and speck_chip_trained = the chip
-with the trained readout (both from the same devkit run); the
+with the trained readout (both from the same devkit run), speck_model = the chip model (specksim) with the refitted
+readout, which chose both calibrations; the
 spiking decoders' 3 seeds are averaged per word.
 
     python3 collect_audio_fidelity.py   -> data/audio_fidelity.csv   (read by collect_four.py)
@@ -18,7 +19,7 @@ import numpy as np
 import pandas as pd
 
 from collect_final import (AUDIO_COHORT, AUDIO_NAMES, AUDIO_SPECK_CHIP, AUDIO_SPECK_TAG, SAMPLES_BEFORE,
-                           audio_lsnn_preds)
+                           audio_lsnn_preds, audio_speck_model_preds)
 from collect_fidelity import align_raw, fisher_mean_r, sound_frames, spectral_r
 
 HERE = Path(__file__).parent
@@ -39,6 +40,7 @@ def rows_for(monkey):
     for kind, name in CHIP_KINDS.items():
         preds[name] = [np.load(AUDIO_SPECK_CHIP / f"preds_{monkey}_{AUDIO_SPECK_TAG}_{s}/{monkey}/{kind}.npy") for s in SEEDS]
     preds["lsnn"] = [np.load(audio_lsnn_preds(monkey, s)) for s in SEEDS]
+    preds["speck_model"] = [np.load(audio_speck_model_preds(monkey, s)) for s in SEEDS]   # the chip model (specksim)
     for d, ps in preds.items():
         assert all(len(p) == len(y) for p in ps), (monkey, d, [len(p) for p in ps], len(y))
     out = []

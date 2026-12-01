@@ -225,18 +225,27 @@ def panel_example(axes, z, meta):
 
 
 # ------------------------------------------------------------------------------------------------ h: gains
+def _audio_gains():
+    import pandas as pd
+    af = pd.read_csv(Path(__file__).parent / "data" / "audio_fidelity.csv")
+    rows = []
+    for m, k in (("Neil", "N"), ("Gomez", "G")):
+        a = af[af.monkey == m]
+        r = a.groupby("decoder").rho_word.mean()
+        rows.append((f"audio, monkey {k}\n(real chip, {a.utterance.nunique()} words)",
+                     r["speck_chip_trained"] / r["speck_float"], r["speck"] / r["speck_float"], C_AUDIO, True))
+    return rows
+
+
 def panel_gains(ax):
     W1 = json.load(open(R19 / "W1/refit.json"))
     rows = [
         # 2026-11-26, round 21 S3 (results_s3_full): real chip, trained readout 0.4166 (its counts read by the trained
         # readout) and refitted 0.4044, against 0.3959 in software, 680 sentences (V2+C until then: 0.4952 / 0.4396 / 0.4435)
         ("speech\n(real chip, 680 sentences)", (1 - 0.4166) / (1 - 0.3959), (1 - 0.4044) / (1 - 0.3959), C_SPEECH, True),
-        # TO UPDATE from the final devkit run (collect_audio_fidelity.py: speck_chip_trained / speck / speck_float, mean
-        # rho_word). Below: FS3 on the 23-word cohort (2026-11-26): mean within-word spectral match, 3 seeds, real chip,
+        # the final audio Speck SNN on the chip (collect_audio_fidelity.py): mean within-word spectral match, 3 seeds,
         # trained and refitted readout over the software network's (speck_chip_trained / speck / speck_float)
-        # (FT1 until then: N 0.6292 / 0.6457 / 0.6461, G 0.6389 / 0.6683 / 0.6585)
-        ("audio, monkey N\n(real chip, 44 words)", 0.6371 / 0.6607, 0.6532 / 0.6607, C_AUDIO, True),
-        ("audio, monkey G\n(real chip, 35 words)", 0.6372 / 0.6600, 0.6600 / 0.6600, C_AUDIO, True),
+        *_audio_gains(),
         # 2026-11-28, soft reset (results_jenkins_soft): mean chip RMSE, trained 57.96 and refitted 54.59, against the
         # software network's 46.45 (test trials pooled, each from rest; the same method reproduces the hard-reset
         # networks' 52.09). Hard reset (results_deploy_jenkins_val) until then: 64.69 / 63.15 against 52.09
