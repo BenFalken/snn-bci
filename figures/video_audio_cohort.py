@@ -4,7 +4,7 @@ utterances rather than the best-decoded ones. Lanes: the true sound, then the pa
 Speck SNN on the chip (both spiking decoders on 4 ms spikes, the final networks: WLT (LS1 until 2026-11-30) and FS3, each at its median seed
 per monkey, as videos 3 and 4).
 
-Selection: among the multi-syllable words' test utterances of both monkeys (ALLWORDS_NOVEL_DAYNORM), one utterance per
+Selection: among the multi-syllable words' test utterances of both monkeys (collect_final.AUDIO_COHORT), one utterance per
 word is chosen, all combinations searched, so that each lane's MEAN score over the chosen clips comes as close as
 possible to that decoder's reported median over all 79 test utterances (data/four_fidelity.csv, audio band_r: the
 paper's numbers). Scores are the paper's metric (band r: each mel band's correlation over the utterance epoch,

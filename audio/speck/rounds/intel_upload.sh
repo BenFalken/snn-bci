@@ -1,9 +1,9 @@
 #!/bin/bash
 # EXPLORATORY round W (runs_intel.txt), step 1 of 3, ON THE MAC: copy the two audio cohorts' training inputs to Oscar
 # (only the files snndec.train reads; ~0.9 GB Gomez, ~1.2 GB Neil) into $SNNBCI_OSCAR_HOME/scratch/audio_intel_data/<M>/.
-#   bash audio/speck/intel_upload.sh
-# Step 2 (Oscar): bash audio/speck/submit_intel.sh. Step 3 (Mac): bash audio/speck/intel_eval.sh.
-source "$(cd "$(dirname "$0")" && pwd)/../../snnbci_env.sh"
+#   bash audio/speck/rounds/intel_upload.sh
+# Step 2 (Oscar): bash audio/speck/rounds/submit_intel.sh. Step 3 (Mac): bash audio/speck/rounds/intel_eval.sh.
+source "$(cd "$(dirname "$0")" && pwd)/../../../snnbci_env.sh"
 set -eo pipefail
 REMOTE="$SNNBCI_OSCAR_USER@ssh.ccv.brown.edu"
 FILES="window_features_train.npy window_features_valid.npy window_features_test.npy window_targets_train.npy
@@ -16,4 +16,4 @@ for m in ${MONKEYS:-Neil Gomez}; do
   (cd "$P" && rsync -av --progress --rsync-path="mkdir -p $SNNBCI_OSCAR_HOME/scratch/audio_intel_data/$m && rsync" \
       $FILES "$REMOTE:$SNNBCI_OSCAR_HOME/scratch/audio_intel_data/$m/")
 done
-echo "uploaded; on Oscar: cd ~/snn-bci && git pull && bash audio/speck/submit_intel.sh"
+echo "uploaded; on Oscar: cd ~/snn-bci && git pull && bash audio/speck/rounds/submit_intel.sh"

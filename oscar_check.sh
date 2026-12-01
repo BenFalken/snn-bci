@@ -1,75 +1,70 @@
 #!/bin/bash
-# What is running on Oscar and what needs doing (2026-11-29). From anywhere on Oscar:  bash ~/snn-bci/oscar_check.sh
-# Only the open work: audio round X (EXPLORATORY, audio/speck/runs_intel2.txt; RUNS_LIST=audio/speck/runs_intel.txt for round W). Finished rounds (motor soft reset,
-# speech R2 / 23 / 24, Jenkins) were dropped from this script; their results are in ~/Downloads/oscar_job_log.md on
-# the Mac and in this file's git history.
+# How the FINAL audio LSNN runs are doing on Oscar (audio/speck/runs_final20_lsnn.txt, submitted 2026-12-01 by
+# audio/speck/final20_submit.sh; jobs AUDIO_F20_N / AUDIO_F20_G). From anywhere on Oscar:  bash ~/snn-bci/oscar_check.sh
 #
-# Per run: state, time used (24 h limit), last epoch, best training r_valid against its base run (LS1 for the LSNN
-# variants WL*, FS3 for the Speck variant WS3, WLT for round X; same seed). r_valid is only a progress signal: the decision is word
-# identification on validation, computed on the Mac (intel_eval.sh).
+# Per run: state (with time used against the 72 h limit), last epoch, best training r_valid and the epoch it came from,
+# epochs since then (training stops on the full objective after 10 without improvement, so the best epoch can lag
+# r_valid's), and any error. r_valid is a progress signal only: the arm is chosen on validation word ID, computed on the
+# Mac by audio/speck/final20_eval.sh. Earlier rounds' checks: git tag pre-cleanup-2026-12-01.
 source "$(dirname "$0")/snnbci_env.sh" >/dev/null 2>&1
-RL=${RUNS_LIST:-audio/speck/runs_intel2.txt}                        # round X (round W: RUNS_LIST=audio/speck/runs_intel.txt)
-LIST="$(dirname "$0")/$RL"; RND=$([[ $RL == *final20* ]] && echo "FINAL 20-word" || { [[ $RL == *intel2* ]] && echo X || echo W; })
-TAG=$([[ $RL == *final20* ]] && echo audio_final20 || echo audio_intel)       # final set: RUNS_LIST=audio/speck/runs_final20_lsnn.txt
-JOB=$([[ $RL == *final20* ]] && echo AUDIO_F20 || echo AUDIO_INTEL)
-mapfile -t RUNS < <(grep -v '^[[:space:]]*\(#\|$\)' "$LIST" | cut -d'|' -f1 | xargs -n1)
-# best r_valid of the base runs (snn-decoders/runs/audio_fine_<M>/{LS1_fine,FS3_soft_floor3}_s<seed>/train.log)
-declare -A BASE=([Neil_LS1_1337]=0.685 [Neil_LS1_11]=0.671 [Neil_LS1_99]=0.696
-                 [Gomez_LS1_1337]=0.709 [Gomez_LS1_11]=0.696 [Gomez_LS1_99]=0.697
-                 [Neil_FS3_1337]=0.659 [Neil_FS3_11]=0.659 [Neil_FS3_99]=0.654
-                 [Gomez_FS3_1337]=0.668 [Gomez_FS3_11]=0.691 [Gomez_FS3_99]=0.689
-                 [Neil_WLT_1337]=0.702 [Neil_WLT_11]=0.700 [Neil_WLT_99]=0.700
-                 [Gomez_WLT_1337]=0.734 [Gomez_WLT_11]=0.730 [Gomez_WLT_99]=0.733)
+LIST="$(dirname "$0")/audio/speck/runs_final20_lsnn.txt"
+RUNS=($(grep -v '^[[:space:]]*\(#\|$\)' "$LIST" | cut -d'|' -f1 | xargs))
+LIMIT_H=72
 
 echo "== your jobs"
-squeue -u "$USER" -h -o "%.20i %.12j %.2t %.10M %R" 2>/dev/null | head -40
+squeue -u "$USER" -h -o "%.20i %.12j %.2t %.10M %.10l %R" 2>/dev/null | head -40
 echo
-echo "== audio round $RND: state, time used | last epoch | best r_valid (base run's best)"
-ended=0; declare -A NOTRUN=()
-DROP=${DROP:-'^WLX[CW]_'}   # cancelled on purpose (2026-11-30: WLXC overfits; WLXW, width, dropped for lighter regularization): never resubmit
+echo "== final audio LSNN (F20S: WLT + stopping on the full objective; F20RS: + lighter regularization)"
+printf "  %-12s %-22s %-11s %-18s %s\n" run state epoch "best r_valid (ep)" "since best"
+notrun=(); failed=0; stopped=0; finished=0
 for m in Neil Gomez; do
-  R=$SNNBCI_OSCAR_HOME/scratch/${TAG}_$m
-  declare -A Q=()
-  # a waiting array is one squeue line with a range of tasks ("5,7-8,10" or "[5,7-8,10]%4"): expand it
-  while read -r task t st; do
-    task=${task%%\%*}; task=${task#[}; task=${task%]}
-    IFS=, read -ra parts <<< "$task"
-    for p in "${parts[@]}"; do
-      if [[ $p == *-* ]]; then for k in $(seq "${p%-*}" "${p#*-}"); do Q[$k]="$st $t"; done
-      else Q[$p]="$st $t"; fi
-    done
-  done < <(squeue -u "$USER" -h -r -n "${JOB}_${m:0:1}" -o "%K %M %T" 2>/dev/null)
+  R=$SNNBCI_OSCAR_HOME/scratch/audio_final20_$m
+  # queue state per array index, one "index state time" line each (a waiting array is one squeue line with a range)
+  Q=$(squeue -u "$USER" -h -r -n "AUDIO_F20_${m:0:1}" -o "%K %T %M" 2>/dev/null | while read -r task st t; do
+        task=${task%%\%*}; task=${task#[}; task=${task%]}
+        for p in $(echo "$task" | tr ',' ' '); do
+          if [[ $p == *-* ]]; then for k in $(seq "${p%-*}" "${p#*-}"); do echo "$k $st $t"; done; else echo "$p $st $t"; fi
+        done
+      done)
   echo "$m"
   for i in "${!RUNS[@]}"; do
-    n=${RUNS[$i]}; d="$R/$n"; seed=${n##*_s}
-    base=$([[ $n == WS* ]] && echo FS3 || { [[ $n == WLX* ]] && echo WLT || echo LS1; }); b=${BASE[${m}_${base}_${seed}]}
-    [[ $n == F20* ]] && b=""                                  # new cohort: no earlier run to compare against
-    if [[ $n =~ $DROP ]] && [ ! -f "$d/done" ] && [ -z "${Q[$i]}" ]; then state="dropped (cancelled)"
-    elif [ -f "$d/done" ]; then state="done"
-    elif [ -n "${Q[$i]}" ]; then state=$(echo "${Q[$i]}" | awk '{print tolower($1)", "$2}')
-    elif [ -f "$d/best.pt" ]; then state="STOPPED (best.pt kept)"; ended=$((ended + 1))
-    else state="NOT RUN"; NOTRUN[$m]+="${NOTRUN[$m]:+,}$i"; fi
-    ep=$(grep "^epoch" "$d/train.log" 2>/dev/null | tail -1 | awk '{print $2}')
-    best=$(grep -o "r_valid [0-9.]*" "$d/train.log" 2>/dev/null | awk '{print $2}' | sort -n | tail -1)
-    err=$(grep -E "Error|Traceback|Killed" "$d/train.log" 2>/dev/null | tail -1 | cut -c1-70)
-    flag=""; [ -n "$best" ] && [ -n "$b" ] && flag=$(awk -v x="$best" -v y="$b" 'BEGIN{print (x > y ? ", above" : ", below")}')
-    printf "  %-24s %-24s epoch %-9s best %-6s (base %s%s)%s\n" "$n" "$state" "${ep:--}" "${best:--}" "$b" "$flag" \
-      "${err:+  !! $err}"
+    n=${RUNS[$i]}; d="$R/$n"; log="$d/train.log"
+    if [ -f "$d/done" ]; then
+      state="done"; finished=$((finished + 1))
+      grep -q "early stop" "$log" 2>/dev/null && state="done (early stop)"
+    elif q=$(echo "$Q" | awk -v i="$i" '$1 == i {print tolower($2)", "$3; exit}') && [ -n "$q" ]; then state=$q
+    elif [ -f "$d/best.pt" ]; then state="STOPPED (time limit?)"; stopped=$((stopped + 1))
+    else state="NOT RUN"; notrun+=("$m:$i"); fi
+    ep=$(grep "^epoch" "$log" 2>/dev/null | tail -1 | awk '{print $2}' | cut -d/ -f1)
+    best=$(grep "^epoch" "$log" 2>/dev/null | awk '{for (k = 1; k <= NF; k++) if ($k == "r_valid") print $(k + 1), $2}' \
+           | sort -n | tail -1)
+    bep=$(echo "$best" | awk '{print $2}' | cut -d/ -f1); since=""
+    [ -n "$ep" ] && [ -n "$bep" ] && since=$((ep - bep))
+    err=$(grep -E "Error|Traceback|Killed|CANCELLED|DUE TO TIME" "$log" 2>/dev/null | tail -1 | cut -c1-60)
+    [ -n "$err" ] && failed=$((failed + 1))
+    printf "  %-12s %-22s %-11s %-18s %s%s\n" "$n" "$state" "${ep:--}" \
+        "$( [ -n "$best" ] && echo "$(echo "$best" | awk '{print $1}') ($bep)" || echo -)" "${since:--}" "${err:+   !! $err}"
   done
-  unset Q
 done
 echo
 echo "== what to do"
-if squeue -u "$USER" -h -n ${JOB}_N,${JOB}_G 2>/dev/null | grep -q .; then
-  echo "- Round $RND is still running: nothing to do, check back later. Runs stopped by their time limit keep their"
-  echo "  best.pt and are scored with PARTIAL=1."
+total=$((2 * ${#RUNS[@]}))
+if squeue -u "$USER" -h -n AUDIO_F20_N,AUDIO_F20_G 2>/dev/null | grep -q .; then
+  echo "- Still running ($finished of $total finished). Nothing to do; check back later. An early look on the Mac (your"
+  echo "  own Terminal, for Duo), then scoring here in the session:"
+  echo "    cd ~/Documents/GitHub/snn-bci && FETCH_ONLY=1 bash audio/speck/final20_eval.sh"
 else
-  echo "- Round $RND has nothing left in the queue. On the Mac, in your own Terminal:"
-  echo "    cd ~/Documents/GitHub/snn-bci && PARTIAL=1 RUNS_LIST=$RL bash audio/speck/intel_eval.sh"
+  echo "- Nothing left in the queue ($finished of $total finished). On the Mac, in your own Terminal:"
+  echo "    cd ~/Documents/GitHub/snn-bci && FETCH_ONLY=1 bash audio/speck/final20_eval.sh"
+  echo "  then score (PARTIAL=1 includes runs stopped by the time limit; their best.pt is kept):"
+  echo "    PARTIAL=1 FETCH=0 bash audio/speck/final20_eval.sh"
 fi
-for m in "${!NOTRUN[@]}"; do
-  echo "- $m: run(s) ${NOTRUN[$m]} never started or failed at once (see '!!'). After fixing the cause:"
-  echo "    cd ~/snn-bci && RUNS_LIST=$RL ARRAY=${NOTRUN[$m]} MONKEYS=$m bash audio/speck/submit_intel.sh  (width runs: CPUS=8 TIME=72:00:00)"
+[ "$stopped" -gt 0 ] && echo "- $stopped run(s) stopped without 'done' (the ${LIMIT_H} h limit, unless '!!' says otherwise): best.pt is kept."
+for m in Neil Gomez; do
+  idx=$(for x in "${notrun[@]}"; do [ "${x%%:*}" = "$m" ] && echo "${x#*:}"; done | paste -sd, -)
+  [ -z "$idx" ] && continue
+  echo "- $m: run(s) $idx never started or failed at once (see '!!'). After fixing the cause:"
+  echo "    cd ~/snn-bci && ARRAY=$idx MONKEYS=$m bash audio/speck/final20_submit.sh"
 done
-[ "$ended" -gt 0 ] && echo "- $ended run(s) stopped without 'done' (time limit, unless a '!!' line says otherwise): no action needed."
+[ "$failed" -gt 0 ] && echo "- $failed run(s) show an error line ('!!'): see audio/speck/logs/AUDIO_FINAL_<job>_<task>.out"
 exit 0

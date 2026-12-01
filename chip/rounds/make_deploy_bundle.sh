@@ -4,9 +4,9 @@
 #   bash chip/make_deploy_bundle.sh
 # On the Speck laptop (conda env "speck": torch, sinabs, samna, numpy, pyyaml), devkit plugged in:
 #   unzip speck_deploy.zip && cd speck_deploy && bash run.sh check && bash run.sh all
-source "${SLURM_SUBMIT_DIR:-$(cd "$(dirname "$0")" && pwd)}/../snnbci_env.sh"   # paths.yaml -> $SNNBCI_*
+source "${SLURM_SUBMIT_DIR:-$(cd "$(dirname "$0")" && pwd)}/../../snnbci_env.sh"   # paths.yaml -> $SNNBCI_*
 set -euo pipefail
-REPO="$(cd "$(dirname "$0")/.." && pwd)"
+REPO="$(cd "$(dirname "$0")/../.." && pwd)"
 DL="$SNNBCI_WORKSPACE"
 SB="$SNNBCI_SPEECH_SNN"
 T="$(mktemp -d)/speck_deploy"

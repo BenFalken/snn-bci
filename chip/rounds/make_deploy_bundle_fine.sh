@@ -1,19 +1,19 @@
 #!/bin/bash
-# EXPLORATORY (the audio spike-timing pilot, audio/speck/runs_fine_timing.txt): builds $SNNBCI_WORKSPACE/speck_deploy_fine.zip,
+# EXPLORATORY (the audio spike-timing pilot, audio/speck/rounds/runs_fine_timing.txt): builds $SNNBCI_WORKSPACE/speck_deploy_fine.zip,
 # the Speck SNN on REAL 4 ms spikes (FT1: P5's recipe, no per-day normalization), monkeys N and G x 3 seeds, each with
 # its own label-free layer-1 factor (sweep.json) and its readout refitted to the chip model's firing on training data.
-# Run ON THE MAC after audio/speck/fine_timing.sh has calibrated all six:
+# Run ON THE MAC after audio/speck/rounds/fine_timing.sh has calibrated all six:
 #   bash chip/make_deploy_bundle_fine.sh
 # On the Speck laptop (conda env "speck"), devkit plugged in (one Speck2f, hard reset, as for P5):
 #   unzip speck_deploy_fine.zip && cd speck_deploy_fine && bash run.sh check && bash run.sh audio   (~35 min)
 # then send back results/. Nothing of the paper's bundle (speck_deploy.zip) is touched.
-source "${SLURM_SUBMIT_DIR:-$(cd "$(dirname "$0")" && pwd)}/../snnbci_env.sh"
+source "${SLURM_SUBMIT_DIR:-$(cd "$(dirname "$0")" && pwd)}/../../snnbci_env.sh"
 set -euo pipefail
-REPO="$(cd "$(dirname "$0")/.." && pwd)"
+REPO="$(cd "$(dirname "$0")/../.." && pwd)"
 DL="$SNNBCI_WORKSPACE"; AD="$SNNBCI_AUDITORY_DATA"; CAL="$DL/final_results/audio_fine"
 # the readout's smoothing: the trained one, or the time constant chosen by the refit-only check (validation rule in
-# audio/speck/fine_readout_tau_summary.py; its decay travels in readout_refit.npz and audio_chip.py applies it live)
-TAU="${FT1_TAU_FACTOR:-$(cd "$REPO" && python3 audio/speck/fine_readout_tau_summary.py | sed -n 's/^FT1_TAU_FACTOR=//p')}"
+# audio/speck/rounds/fine_readout_tau_summary.py; its decay travels in readout_refit.npz and audio_chip.py applies it live)
+TAU="${FT1_TAU_FACTOR:-$(cd "$REPO" && python3 audio/speck/rounds/fine_readout_tau_summary.py | sed -n 's/^FT1_TAU_FACTOR=//p')}"
 RF=refit; [ "$TAU" != 1 ] && RF=refit_tau$TAU
 echo "readout: time constant x$TAU ($RF)"
 T="$(mktemp -d)/speck_deploy_fine"

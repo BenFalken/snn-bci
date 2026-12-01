@@ -1,21 +1,19 @@
 """
-EXPLORATORY (the audio spike-timing pilot, audio/speck/runs_fine_timing.txt): operation counts per 40 ms output for the
-pilot's networks, under the paper's 45 nm rule (collect_efficiency.energy_uj), each counted on its test stream (with
-audio_chip.BURN frames before it, as scored), averaged over monkeys N and G and the seeds present.
+Audio: operation counts per 40 ms output for the final spiking decoders, under the paper's 45 nm rule
+(collect_efficiency.energy_uj), each counted on its test stream (with audio_chip.BURN frames before it, as scored),
+averaged over monkeys N and G and the seeds present (collect_final.AUDIO_*).
 
     Speck SNN  as collect_speck_ops.audio: one add per synaptic event (input events x layer 1's width, each layer's
                spikes x the next layer's), the host's EMA stage(s) on Hidden 3 at every chip step and its linear map
-               per output as multiply-adds.                                       P5 (40 ms counts) and FT1 (4 ms spikes)
-    LSNN       as collect_efficiency's audio LSNN rule, streaming: the first layer as one multiply-add per non-zero
-               input value and neuron (dense at 40 ms; sparse 4 ms counts, so few), every spike-driven synapse
-               (to the next layer, recurrent, to the readout) as an add, and per model step the neuron updates (one
-               for the synaptic filter, two per adaptive neuron) and the readout's leak (two per output) as
-               multiply-adds.                                                     LS0 (40 ms) and LS1 (4 ms, 10 steps)
+               per output as multiply-adds.
+    LSNN       streaming: the first layer as one multiply-add per non-zero input value and neuron (sparse 4 ms counts,
+               so few), every spike-driven synapse (to the next layer, recurrent, to the readout) as an add, and per
+               model step the neuron updates (one for the synaptic filter, two per adaptive neuron) and the readout's
+               leak (two per output) as multiply-adds.
 
-The paper's audio LSNN reads every 17-frame window from rest (17 steps per output), so its estimate (data/efficiency.csv)
-is listed for reference; LS0 is the same network reading the stream once.
+The reference pipeline's windowed LSNN (every 17-frame window from rest) is listed for comparison (data/efficiency.csv).
 
-    python collect_fine_ops.py      -> data/fine_ops.csv
+    python3 collect_fine_ops.py      -> data/fine_ops.csv   (decoders lsnn, speck; read by fig_tradeoff.py)
 """
 from repo_paths import WORKSPACE, AUDITORY_DATA, SNN_RUNS, ROOT, CHIP  # noqa: E402
 import sys
@@ -26,6 +24,7 @@ import pandas as pd
 import torch
 
 from collect_efficiency import energy_uj
+from collect_final import AUDIO_LSNN_RUN, AUDIO_SPECK_RUN, audio_ckpt, audio_pipeline
 
 HERE = Path(__file__).parent
 sys.path.insert(0, str(ROOT))
@@ -35,31 +34,21 @@ from snndec.convert import load  # noqa: E402
 from snndec.evaluate import recording_file  # noqa: E402
 from collect_speck_ops import synaptic_adds  # noqa: E402
 
-RUNS = {"P5": ("audio_novel", "P5_centre_ema1_deriv"), "FT1": ("audio_fine", "FT1_spikes"), "FS3": ("audio_fine", "FS3_soft_floor3"),
-        "LS0": ("audio_fine", "LS0_stream40"), "LS1": ("audio_fine", "LS1_fine"),
-        "WLT": ("audio_intel", "WLT_deriv1_tau300")}         # the audio LSNN since 2026-11-30 (collect_final.AUDIO_LSNN_RUN)
+RUNS = {"lsnn": AUDIO_LSNN_RUN, "speck": AUDIO_SPECK_RUN}
 SEEDS = ("s1337", "s11", "s99")
 
 
 def test_stream(model, info, monkey):
     from audio_chip import BURN
-    pipe = AUDITORY_DATA / monkey / "aSTG/ALLWORDS_NOVEL_DAYNORM/pipeline"
-    cfg = info.get("config") or {}
-    if model.spec["kind"] == "lsnn" and cfg.get("data", {}).get("input") != "counts":    # LS0: the window features
-        Xs = [data.audio_windows(str(pipe), s)[0] for s in ("train", "valid", "test")]
-        X = np.concatenate(Xs)
-        rec, W, n = np.concatenate([X[:, 0], X[-1, 1:]]), X.shape[1], dict(zip(("train", "valid"), map(len, Xs)))
-    else:
-        rec, W, n = data.audio_recording(str(pipe), recording_file(info))
+    rec, W, n = data.audio_recording(str(audio_pipeline(monkey)), recording_file(info))
     first = n["train"] + n["valid"] + W - 1
     return rec[max(0, first - BURN):]
 
 
 @torch.no_grad()
 def count(name, monkey, seed):
-    folder, pat = RUNS[name]
-    f = SNN_RUNS / f"{folder}_{monkey}" / f"{pat}_{seed}" / "best.pt"
-    if not f.is_file() or (folder == "audio_fine" and not (f.parent / "done").is_file()):   # finished runs only
+    f = audio_ckpt(RUNS[name], monkey, seed)
+    if not (f.parent / "done").is_file():                                                   # finished runs only
         return None
     model, info = load(str(f))
     model.eval()

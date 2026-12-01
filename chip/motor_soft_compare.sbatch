@@ -5,7 +5,7 @@
 #SBATCH --cpus-per-task=8
 #SBATCH -J MOTOR_SOFT_CMP
 #SBATCH -o motor_soft_compare_%j.out
-# EXPLORATORY: motor Speck SNN, soft reset + floor -3 vs hard reset, in the chip model on the validation trials
+# The comparison behind adopting soft reset for motor (2026-11-27): motor Speck SNN, soft reset + floor -3 vs hard reset, in the chip model on the validation trials
 # (chip/motor_soft_compare.py). From ~/snn-bci:  sbatch chip/motor_soft_compare.sbatch   [SUBJECTS="indy loco"]
 source "${SLURM_SUBMIT_DIR:-.}/snnbci_env.sh"
 set -eo pipefail

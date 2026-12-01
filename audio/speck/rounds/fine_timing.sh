@@ -8,13 +8,13 @@
 #   python3 audio/prepare_fine_bins.py --subject <M> --region aSTG --date <day> --raw-base-dir <raw>/<M>/Complex/aSTG
 #   (cd audio && python3 build_word_dataset_daynorm.py --subject <M> --region aSTG --include-novel \
 #        --name ALLWORDS_NOVEL_DAYNORM --fine [--keep-split-from <ALLWORDS_VERIFIED_DAYNORM>/prep/epochs.csv])   (Neil: with it)
-#   bash audio/speck/fine_timing.sh > $SNNBCI_SNN_RUNS/audio_fine.log 2>&1      (from the repository root)
-source "${SLURM_SUBMIT_DIR:-$(cd "$(dirname "$0")" && pwd)}/../../snnbci_env.sh"   # paths.yaml -> $SNNBCI_*
+#   bash audio/speck/rounds/fine_timing.sh > $SNNBCI_SNN_RUNS/audio_fine.log 2>&1      (from the repository root)
+source "${SLURM_SUBMIT_DIR:-$(cd "$(dirname "$0")" && pwd)}/../../../snnbci_env.sh"   # paths.yaml -> $SNNBCI_*
 set -o pipefail
-SD=$(cd "$(dirname "$0")/../.." && pwd); cd "$SD"
+SD=$(cd "$(dirname "$0")/../../.." && pwd); cd "$SD"
 AD=$SNNBCI_AUDITORY_DATA
 OUT=$SNNBCI_WORKSPACE/final_results/audio_fine; mkdir -p "$OUT"
-LIST=audio/speck/runs_fine_timing.txt
+LIST=audio/speck/rounds/runs_fine_timing.txt
 for m in ${MONKEYS:-Neil Gomez}; do
   for f in features_4ms_counts.npy features_4ms_counts_daynorm.npy; do
     [ -f "$AD/$m/aSTG/ALLWORDS_NOVEL_DAYNORM/pipeline/$f" ] || { echo "missing $m $f: build the 4 ms inputs first"; exit 1; }
@@ -60,5 +60,5 @@ for m in ${MONKEYS:-Neil Gomez}; do
     echo "[P5 refit] $m $s x$k $(date +%H:%M)"
   done
 done
-python3 audio/speck/fine_timing_summary.py
+python3 audio/speck/rounds/fine_timing_summary.py
 echo "FINE TIMING DONE $(date +%H:%M)"

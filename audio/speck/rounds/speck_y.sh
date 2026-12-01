@@ -5,13 +5,13 @@
 #   networks     $SNNBCI_SNN_RUNS/audio_intel_<M>/<run>/
 #   outputs      $SNNBCI_WORKSPACE/final_results/audio_intel/<M>_<run>/
 # Nothing of FS3 or the final results is touched. Restartable: finished runs and calibrations are skipped.
-#   nohup bash audio/speck/speck_y.sh > $SNNBCI_SNN_RUNS/audio_speck_y.log 2>&1 &      (P=3 runs per monkey, THREADS=2 each)
-source "$(cd "$(dirname "$0")" && pwd)/../../snnbci_env.sh"
+#   nohup bash audio/speck/rounds/speck_y.sh > $SNNBCI_SNN_RUNS/audio_speck_y.log 2>&1 &      (P=3 runs per monkey, THREADS=2 each)
+source "$(cd "$(dirname "$0")" && pwd)/../../../snnbci_env.sh"
 set -o pipefail
-SD=$(cd "$(dirname "$0")/../.." && pwd); cd "$SD"
+SD=$(cd "$(dirname "$0")/../../.." && pwd); cd "$SD"
 AD=$SNNBCI_AUDITORY_DATA
 OUT=$SNNBCI_WORKSPACE/final_results/audio_intel; mkdir -p "$OUT"
-LIST=audio/speck/runs_intel3.txt
+LIST=audio/speck/rounds/runs_intel3.txt
 for m in ${MONKEYS:-Neil Gomez}; do                     # both monkeys at once, P runs each
   ( echo "[train start] $m $(date +%H:%M)"
     DATA=$AD/$m/aSTG/ALLWORDS_NOVEL_DAYNORM/pipeline ROOT=$SNNBCI_SNN_RUNS/audio_intel_$m P=${P:-3} THREADS=${THREADS:-2} \

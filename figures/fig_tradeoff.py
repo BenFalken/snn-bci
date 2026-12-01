@@ -54,10 +54,9 @@ SPECK_PARAMS["motor2"] = SPECK_PARAMS["motor1"]   # checked: 384-128-256-256-36,
 # operation-count estimates the older table lacks (audio): Wiener cascade = Wiener + a cubic per band; simple RNN over
 # the 17-frame window, as the LSTM and GRU rows are counted
 def _fine_lsnn():
-    """The audio LSNN on real 4 ms spikes (WLT since 2026-11-30; LS1 before): its op-count estimate
-    (collect_fine_ops.py -> data/fine_ops.csv)."""
+    """The final audio LSNN's op-count estimate (collect_fine_ops.py -> data/fine_ops.csv)."""
     f = pd.read_csv(HERE / "data" / "fine_ops.csv").set_index("decoder")
-    return float(f.loc["WLT", "energy_uj"])
+    return float(f.loc["lsnn", "energy_uj"])
 
 
 EXTRA_EST = {("audio", "lsnn"): _fine_lsnn(),

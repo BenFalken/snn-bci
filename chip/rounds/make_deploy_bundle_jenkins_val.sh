@@ -5,9 +5,9 @@
 # training trials (jenkins_refit.py, the variant chosen by cross-validation there), decoded live on the devkit.
 # Run ON THE MAC:  VAL=~/Downloads/motor_val_jenkins bash chip/make_deploy_bundle_jenkins_val.sh
 # On the Speck laptop:  unzip speck_deploy_jenkins_val.zip && cd speck_deploy_jenkins_val && bash run.sh   (~30 min)
-source "${SLURM_SUBMIT_DIR:-$(cd "$(dirname "$0")" && pwd)}/../snnbci_env.sh"
+source "${SLURM_SUBMIT_DIR:-$(cd "$(dirname "$0")" && pwd)}/../../snnbci_env.sh"
 set -euo pipefail
-REPO="$(cd "$(dirname "$0")/.." && pwd)"; DL="$SNNBCI_WORKSPACE"; VAL="${VAL:-$DL/motor_val_jenkins}"
+REPO="$(cd "$(dirname "$0")/../.." && pwd)"; DL="$SNNBCI_WORKSPACE"; VAL="${VAL:-$DL/motor_val_jenkins}"
 T="$(mktemp -d)/speck_deploy_jenkins_val"
 mkdir -p "$T"/{code/snn-decoders,models,data,results}
 rsync -a --exclude __pycache__ "$REPO/snndec" "$REPO/chip" "$T/code/snn-decoders/"

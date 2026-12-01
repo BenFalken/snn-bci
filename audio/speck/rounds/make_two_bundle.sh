@@ -1,9 +1,9 @@
 #!/bin/bash
 # Devkit bundle for the chosen two-network audio variant (summary.json), both monkeys x 3 seeds, readouts refitted and
 # applied live; $SNNBCI_WORKSPACE/speck_audio_two(.zip).
-source "${SLURM_SUBMIT_DIR:-$(cd "$(dirname "$0")" && pwd)}/../../snnbci_env.sh"   # paths.yaml -> $SNNBCI_*
+source "${SLURM_SUBMIT_DIR:-$(cd "$(dirname "$0")" && pwd)}/../../../snnbci_env.sh"   # paths.yaml -> $SNNBCI_*
 set -eo pipefail
-SD=$(cd "$(dirname "$0")/../.." && pwd); AD=$SNNBCI_AUDITORY_DATA
+SD=$(cd "$(dirname "$0")/../../.." && pwd); AD=$SNNBCI_AUDITORY_DATA
 OUT=$SNNBCI_WORKSPACE/final_results/audio_two; B=$SNNBCI_WORKSPACE/speck_audio_two
 V=$(python3 -c "import json; print(json.load(open('$OUT/summary.json'))['chosen'])")
 [ "$V" != None ] || { echo "no variant to bundle"; exit 1; }

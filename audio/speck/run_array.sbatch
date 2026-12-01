@@ -5,12 +5,9 @@
 #SBATCH -c 2
 #SBATCH -o audio/speck/logs/AUDIO_FINAL_%A_%a.out
 #
-# One array task per line of a run list (runs_lsnn.txt, runs_speck.txt): trains with snndec.train on the word set and
-# writes $ROOT/<name>/best.pt (with its valid/test metrics) and train.log; a run with a 'done' marker is skipped.
-# Submit from the repo root:
-#   mkdir -p audio/speck/logs
-#   L=audio/speck/runs_lsnn.txt; N=$(grep -cv '^#' $L)
-#   sbatch --export=ALL,RUNS=$L,ROOT=$SNNBCI_OSCAR_HOME/scratch/audio_final,DATA=$SNNBCI_OSCAR_HOME/scratch/audio_pipeline/ALLWORDS_VERIFIED_DAYNORM/pipeline --array=0-$((N - 1)) audio/speck/run_array.sbatch
+# One array task per line of a run list: trains with snndec.train and writes $ROOT/<name>/best.pt (with its valid/test
+# metrics) and train.log; a run with a 'done' marker is skipped. Submitted by audio/speck/final20_submit.sh (RUNS, ROOT,
+# DATA in --export).
 source "${SLURM_SUBMIT_DIR:-$(cd "$(dirname "$0")" && pwd)}/../../snnbci_env.sh"   # paths.yaml -> $SNNBCI_*
 set -eo pipefail
 : "${RUNS:?set RUNS}" "${ROOT:?set ROOT}" "${DATA:?set DATA}"

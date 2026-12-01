@@ -13,7 +13,7 @@ the validation words), with every pipeline decoder's for reference. The decision
 Decision rule, fixed before the runs: a variant counts as an improvement only if its mean validation r beats its
 control's for both monkeys. Test scores only with --show-test, after that decision.
 
-    python3 audio/speck/fine_timing_summary.py [--show-test]
+    python3 audio/speck/rounds/fine_timing_summary.py [--show-test]
 """
 import argparse
 import csv
@@ -24,7 +24,7 @@ from pathlib import Path
 
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 from paths import AUDITORY_DATA, FIGURES, WORKSPACE  # noqa: E402
 
 sys.path.insert(0, str(FIGURES))

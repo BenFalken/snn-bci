@@ -1,15 +1,15 @@
 #!/bin/bash
-# EXPLORATORY (soft reset for the 4 ms audio Speck SNN, audio/speck/runs_fine_soft.txt): builds
+# EXPLORATORY (soft reset for the 4 ms audio Speck SNN, audio/speck/rounds/runs_fine_soft.txt): builds
 # $SNNBCI_WORKSPACE/speck_deploy_fine_soft.zip, FS3 (FT1's recipe with soft reset and a membrane floor of -3, which beat
-# FT1 on validation per-word r for both monkeys, 3 seeds: audio/speck/fine_soft_summary.py), monkeys N and G x 3 seeds,
+# FT1 on validation per-word r for both monkeys, 3 seeds: audio/speck/rounds/fine_soft_summary.py), monkeys N and G x 3 seeds,
 # each with its own label-free layer-1 factor (sweep.json) and its readout refitted to the chip model's firing.
 # Run ON THE MAC:  bash chip/make_deploy_bundle_fine_soft.sh
 # On the Speck laptop (conda env "speck"), devkit plugged in (one Speck2f):
 #   unzip speck_deploy_fine_soft.zip && cd speck_deploy_fine_soft && bash run.sh check && bash run.sh audio   (~35 min)
 # then send back results/. FT1's chip run (speck_deploy_fine) is the comparison; nothing final is touched.
-source "${SLURM_SUBMIT_DIR:-$(cd "$(dirname "$0")" && pwd)}/../snnbci_env.sh"
+source "${SLURM_SUBMIT_DIR:-$(cd "$(dirname "$0")" && pwd)}/../../snnbci_env.sh"
 set -euo pipefail
-REPO="$(cd "$(dirname "$0")/.." && pwd)"
+REPO="$(cd "$(dirname "$0")/../.." && pwd)"
 DL="$SNNBCI_WORKSPACE"; AD="$SNNBCI_AUDITORY_DATA"; CAL="$DL/final_results/audio_fine"
 RF=refit
 T="$(mktemp -d)/speck_deploy_fine_soft"

@@ -1,21 +1,19 @@
 """
-Video: heard words from the word-only dataset (ALLWORDS_VERIFIED_DAYNORM: the human-verified word epochs of all five
-days, per-day normalized, split by whole epochs at random), decoded by the best ANN, the LSNN and the Speck SNN. Every
-clip is a test utterance (a new recording of a word the decoders trained on): one instance of each word in the test split (prep/epochs.csv), in a fixed random order,
-each played as the true sound and then once per decoder, at real time, with each decoder's correlation with the
-truth so far (the renderer of video_audio.py).
+Video: heard words of one monkey's final cohort (collect_final.AUDIO_COHORT: the 20-word vocabulary, every human-verified
+utterance, per-day normalized, split by whole utterances at random), decoded by the reference ANN(s), the LSNN and the
+Speck SNN on the chip. Every clip is a test utterance (a new recording of a word the decoders trained on), played as the
+true sound and then once per decoder, at real time, with each decoder's correlation with the truth so far (the renderer
+of video_audio.py).
 
 A word epoch holds the spoken word twice; the clip is the 1.6 s around the epoch's loudest moment.
 
-    python3 video_audio_words.py [--ann lstm_rnn] [--words 8] [--output figures/video_audio_words.mp4]
-    python3 video_audio_words.py --all --within --lanes wf,speck --subject Neil --dataset ALLWORDS_NOVEL_DAYNORM
-        only the chosen lanes (here the Wiener filter and Speck), for listening side by side
-    python3 video_audio_words.py --all --within --output figures/video_audio_words_all.mp4
-        every test word, GRU, LSTM, LSNN and Speck lanes, each scored by spectral match within the word's
-        sound (silence excluded, as the fidelity figure's panel c), on the clip around the epoch's first utterance
+    python3 video_audio_words.py --all --within --subject Neil --output figures/video_audio_words_final_Neil.mp4
+        every test utterance; GRU, LSTM, LSNN and Speck lanes, each scored by spectral match within the word's sound
+    python3 video_audio_words.py --all --within --lanes wf,speck --subject Gomez
+        only the chosen lanes, for listening side by side
 
-The Speck lane is the hard-reset words network as it ran ON THE CHIP (layer 1 x4; --speck-seed picks which of its
-three seeds, default s11, the median one on the chip per word), from final_results/audio_preds/words_P5_<seed>/chip.npy.
+The LSNN and Speck lanes are the final networks (collect_final: audio_lsnn_preds, audio_speck_chip_preds), each at its
+median seed for the monkey (median per-word band r on test) unless --lsnn-seed / --speck-seed name one.
 
 Needs Docker running (the pipeline's sklearn_preprocess_test and mikko_test images) and ffmpeg.
 """
@@ -33,7 +31,9 @@ import collect_fidelity as cf
 import video_audio as va                              # the repository's audio pipeline (changes directory to the data root)
 from video_audio import g, PipelinePaths, START, HERE, style
 
-DATASET = "ALLWORDS_VERIFIED_DAYNORM"
+from collect_final import AUDIO_COHORT, audio_lsnn_preds, audio_speck_chip_preds
+
+DATASET = AUDIO_COHORT
 ANN = {"lstm_rnn": "lstm", "gru_rnn": "gru", "simple_rnn": "simple_rnn", "dense_nn": "dense_nn"}
 CLIP = 40                                             # frames (40 ms) per clip
 LANE_FILES = {"gru": "gru_rnn", "lstm": "lstm_rnn", "lsnn": "lsnn", "wf": "wiener_filter", "wc": "wiener_cascade",
@@ -96,17 +96,19 @@ def main():
     pa.add_argument("--within", action="store_true",
                     help="GRU and LSTM lanes, each scored by spectral match within the word's sound (fidelity figure panel c)")
     pa.add_argument("--output", default=str(HERE / "figures" / "video_audio_words.mp4"))
-    pa.add_argument("--speck-seed", default="s11", choices=["s11", "s1337", "s99"],
-                    help="which seed of the words Speck SNN's chip run plays in the Speck lane")
-    pa.add_argument("--subject", default="Neil", help="Neil or Gomez (2026-11-18: the expanded cohorts)")
+    pa.add_argument("--speck-seed", default="median", choices=["median", "s11", "s1337", "s99"],
+                    help="which seed of the Speck SNN's chip run plays in the Speck lane")
+    pa.add_argument("--lsnn-seed", default="median", choices=["median", "s11", "s1337", "s99"],
+                    help="which seed of the LSNN plays in the LSNN lane")
+    pa.add_argument("--subject", default="Neil", help="Neil or Gomez")
     pa.add_argument("--dataset", default=DATASET)
     pa.add_argument("--lanes", default=None,
                     help="comma-separated lanes after the truth, from " + ",".join(LANE_FILES) +
                          " (default: the ANN(s), the LSNN and Speck)")
-    pa.add_argument("--speck-preds", default=None, help="the Speck lane's test predictions (default: the 20-word "
-                    "cohort's; for ALLWORDS_NOVEL_DAYNORM, results_audio_novel/preds_<subject>_<seed>/.../chip_refit.npy)")
-    pa.add_argument("--lsnn-preds", default=None, help="the LSNN lane's test predictions instead of the pipeline's "
-                    "(e.g. the 4 ms LSNN: final_results/audio_fine/<subject>_LS1_fine_<seed>/preds/test.npy)")
+    pa.add_argument("--speck-preds", default=None, help="the Speck lane's test predictions (default: the final network's "
+                    "chip run at --speck-seed)")
+    pa.add_argument("--lsnn-preds", default=None, help="the LSNN lane's test predictions (default: the final LSNN at "
+                    "--lsnn-seed)")
     pa.add_argument("--extra", action="append", default=[], metavar="NAME=LABEL=PATH",
                     help="one more lane after the LSNN, from its test predictions (e.g. a retrained LSNN); repeatable")
     pa.add_argument("--note", default=None, help="text added to every clip's title (e.g. which networks are shown)")
@@ -124,8 +126,12 @@ def main():
         lanes = ([("gru", "gru_rnn"), ("lstm", "lstm_rnn")] if a.within else [(ANN[a.ann], a.ann)]) + \
             [("lsnn", "lsnn"), ("speck", "speck_snn")]
     targets = np.load(paths.pipeline / "window_targets_test.npy")
-    preds = {n: np.load(paths.pipeline / f"{dec}_predict_test.npy") for n, dec in lanes if n != "speck"}
-    if a.lsnn_preds and "lsnn" in preds:
+    preds = {n: np.load(paths.pipeline / f"{dec}_predict_test.npy") for n, dec in lanes if n not in ("speck", "lsnn")}
+    if "lsnn" in preds or any(n == "lsnn" for n, _ in lanes):  # the final LSNN (streamed), not the pipeline's
+        if a.lsnn_preds is None:
+            from video_audio_showcase import median_of
+            seeds = {s: audio_lsnn_preds(a.subject, s) for s in ("s1337", "s11", "s99")}
+            a.lsnn_preds = seeds[median_of(a.subject, seeds) if a.lsnn_seed == "median" else a.lsnn_seed]
         preds["lsnn"] = np.load(a.lsnn_preds)
     for k, spec in enumerate(a.extra):                       # extra lanes, placed right after the LSNN
         name, label, path = spec.split("=", 2)
@@ -136,12 +142,12 @@ def main():
         lanes.insert(at + k, (name, None))
     for n, v in preds.items():
         assert len(v) == len(targets), f"{n}: {len(v)} test rows, the targets have {len(targets)}"
-    # the chip's Hidden 3 spikes read by the readout refitted to the chip's firing on the training stream (the final
-    # audio Speck SNN; chip/audio_refit.py + audio_apply_refit.py)
-    if a.speck_preds is None and a.dataset == "ALLWORDS_NOVEL_DAYNORM":
-        a.speck_preds = (WORKSPACE / f"results_audio_novel/preds_{a.subject}_{a.speck_seed}/"
-                         f"{a.subject}_P5_{a.speck_seed}/chip_refit.npy")
-    preds["speck"] = np.load(a.speck_preds or WORKSPACE / f"final_results/audio_preds/words_P5_{a.speck_seed}/chip_refit.npy")
+    # the chip's Hidden 3 spikes read by the readout refitted to the chip's firing on the training stream
+    if a.speck_preds is None:
+        from video_audio_showcase import median_of
+        seeds = {s: audio_speck_chip_preds(a.subject, s) for s in ("s1337", "s11", "s99")}
+        a.speck_preds = seeds[median_of(a.subject, seeds) if a.speck_seed == "median" else a.speck_seed]
+    preds["speck"] = np.load(a.speck_preds)
     assert len(preds["speck"]) == len(targets), (len(preds["speck"]), len(targets))
     tmp = tempfile.mkdtemp(prefix="paper_audio_words_video_")
     clips = []
@@ -159,7 +165,6 @@ def main():
             audios[n], mels[n] = g.reconstruct_audio(preds[n][s:e], paths, f"paper_words_{i:02d}_{word}_{n}")
         m = min(len(truth_mel), *[len(v) for v in mels.values()])
         title = (f"Heard word: ‘{word}’   (monkey {a.subject[0]}, test utterance, day {date.replace('_', '/')}"
-                 + (", a novel word" if word in ("bloop", "pop", "goop") else "")
                  + (f"; {a.note}" if a.note else "") + ")")
         clips += va.render_word(word, {k: v[:m] for k, v in mels.items()}, truth_mel[:m], audios, tmp, i, title,
                                 scores=scores, score_label="spectral match within the word's sound" if scores else None)

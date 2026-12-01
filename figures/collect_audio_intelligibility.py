@@ -7,7 +7,7 @@ the true loudness curve alone, with a flat spectrum, scores above every decoder.
   word_id     closed-vocabulary identification: is the decoded test utterance closer to the true sound of its own word
               than of any other trained word? Templates = the true mel of every TRAINING utterance of the same monkey;
               similarity = correlation of the z-scored spectrogram (bands x frames), best over +-6 frames (240 ms) of
-              shift; a word's score = the mean of its 3 best templates. Novel test words (no templates) are skipped.
+              shift; a word's score = the mean of its 3 best templates.
   rank        the true word's rank among the vocabulary (1 = identified)
   band_r      the paper's metric, on the same utterance
   delta_r     band r of the frame-to-frame CHANGES (np.diff over time): does the decoder follow fast transitions?
@@ -16,8 +16,9 @@ the true loudness curve alone, with a flat spectrum, scores above every decoder.
               other test utterances' (each resampled to 20 time points, z-scored); a word-generic output scores low
   smooth      temporal smoothness: RMS frame-to-frame change / SD over the utterance (all bands pooled); lower = smoother
 
-for the paper's decoders and the exploratory audio variants already trained (EXPLORATORY lanes: not final models),
-every seed. Truth and a loudness-only control (the true loudness curve, flat spectrum) are scored too.
+for the final decoders (collect_final: the cohort AUDIO_COHORT, every seed), plus, for choosing between them on
+validation, both LSNN arms (lsnn_<arm>) and the Speck SNN in the chip model (speck_model; the chip itself runs on test
+only). Truth and a loudness-only control (the true loudness curve, flat spectrum) are scored too.
 
     python3 collect_audio_intelligibility.py [--split test|valid] [--lanes kf,wf,...] [--jobs 6]
         -> data/audio_intelligibility.csv (valid: data/audio_intelligibility_valid.csv)
@@ -34,41 +35,28 @@ import pandas as pd
 
 import video_audio as va                              # the repository's audio pipeline (changes directory to the data root)
 from video_audio import g, START
-from video_audio_showcase import PipelinePaths, DATASET
-from collect_final import AUDIO_SPECK_CHIP, AUDIO_SPECK_TAG, audio_lsnn_preds
+from video_audio import PipelinePaths
+from collect_final import (AUDIO_COHORT as DATASET, AUDIO_LSNN_ARMS, audio_lsnn_preds, audio_speck_chip_preds,
+                           audio_speck_model_preds)
 from collect_fidelity import fisher_mean_r, align_raw, spectral_r
 
 HERE = Path(__file__).parent
 SEEDS = ("s1337", "s11", "s99")
 SHIFT, K = 6, 3
-F = WORKSPACE / "final_results" / "audio_fine"
-INTEL = WORKSPACE / "final_results" / "audio_intel"              # EXPLORATORY round W (audio/speck/runs_intel.txt)
 
 
 def lanes(m, pipe, split="test"):
-    """{lane: {seed: predictions file}} on one split; final decoders first, then EXPLORATORY variants. On 'valid' the
-    chip (test only) and the KF (fitted on another split's frames) are left out; the chip model stands in."""
-    v = "" if split == "test" else "_valid"
+    """{lane: {seed: predictions file}} on one split. On 'valid' the chip (test only) and the KF (fitted on another
+    split's frames) are left out; the chip model stands in."""
     one = lambda f: {"-": pipe / f}
     L = {"kf": one("kalman_filter_predict_test.npy") if split == "test" else {},
          "wf": one(f"wiener_filter_predict_{split}.npy"),
          "lstm": one(f"lstm_rnn_predict_{split}.npy"), "gru": one(f"gru_rnn_predict_{split}.npy"),
-         "lsnn": {s: audio_lsnn_preds(m, s, split) for s in SEEDS},       # final: WLT since 2026-11-30 (collect_final)
-         "speck": {s: AUDIO_SPECK_CHIP / f"preds_{m}_{AUDIO_SPECK_TAG}_{s}" / m / "chip_refit.npy" for s in SEEDS}
-         if split == "test" else {},
-         # EXPLORATORY / earlier variants
-         "lsnn_LS1": {s: F / f"{m}_LS1_fine_{s}" / "preds" / f"{split}.npy" for s in SEEDS},  # final until 2026-11-30
-         "lsnn_40ms_windows": one(f"lsnn_predict_{split}.npy"),                               # the pipeline's LSNN
-         "lsnn_LS0_stream40": {s: F / f"{m}_LS0_stream40_{s}" / "preds" / f"{split}.npy" for s in SEEDS},
-         "lsnn_LS2_readout20": {s: F / f"{m}_LS2_fine_ro20_{s}" / "preds" / f"{split}.npy" for s in SEEDS},
-         "speck_FS3_model": {s: F / f"{m}_FS3_soft_floor3_{s}" / "refit" / f"preds_event_refit{v}.npy" for s in SEEDS},
-         "speck_FS3_software": {s: F / f"{m}_FS3_soft_floor3_{s}" / "refit" / f"preds_software_refit{v}.npy" for s in SEEDS},
-         "speck_FT1_hard_model": {s: F / f"{m}_FT1_spikes_{s}" / "refit" / f"preds_event_refit{v}.npy" for s in SEEDS},
-         "speck_P5_40ms_model": {s: F / f"{m}_P5_{s}" / "refit" / f"preds_event_refit{v}.npy" for s in SEEDS}}
-    for d in sorted(INTEL.glob(f"{m}_*_s*")):                     # round W (audio_intel.sh): new variants, any found
-        run, seed = d.name[len(m) + 1:].rsplit("_", 1)
-        f = d / "preds" / f"{split}.npy" if run.startswith("WL") else d / "refit" / f"preds_event_refit{v}.npy"
-        L.setdefault(("lsnn_" if run.startswith("WL") else "speck_") + run, {})[seed] = f
+         "lsnn": {s: audio_lsnn_preds(m, s, split) for s in SEEDS},
+         "speck": {s: audio_speck_chip_preds(m, s) for s in SEEDS} if split == "test" else {},
+         "speck_model": {s: audio_speck_model_preds(m, s, split) for s in SEEDS}}
+    for arm in AUDIO_LSNN_ARMS:                                  # the LSNN arms, for the choice on validation
+        L[f"lsnn_{arm}"] = {s: audio_lsnn_preds(m, s, split, run=arm) for s in SEEDS}
     return {k: {s: p for s, p in v.items() if p.exists()} for k, v in L.items()}
 
 
@@ -182,6 +170,9 @@ def main():
     summ = summ.loc[[l for l in order if l in summ.index] + [l for l in summ.index if l not in order]]
     print(f"[{a.split}] {R.utterance.nunique()} held-out utterances of trained words; chance ~{1 / R.vocab.max():.3f}")
     print(summ.round(3).to_string())
+    print("\nper monkey (seeds pooled): word_id | band_r")
+    pm = R.groupby(["lane", "monkey"]).agg(word_id=("word_id", "mean"), band_r=("band_r", "mean")).unstack("monkey")
+    print(pm.loc[[l for l in summ.index if l in pm.index]].round(3).to_string())
     print("wrote", a.out)
 
 

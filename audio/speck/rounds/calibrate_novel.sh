@@ -1,7 +1,7 @@
 #!/bin/bash
 # Label-free layer-1 sweep (validation) then readout refit, for every P5 network of both monkeys (expanded cohorts).
-#   bash audio/speck/calibrate_novel.sh > $SNNBCI_SNN_RUNS/audio_novel_calib.log 2>&1
-source "${SLURM_SUBMIT_DIR:-$(cd "$(dirname "$0")" && pwd)}/../../snnbci_env.sh"   # paths.yaml -> $SNNBCI_*
+#   bash audio/speck/rounds/calibrate_novel.sh > $SNNBCI_SNN_RUNS/audio_novel_calib.log 2>&1
+source "${SLURM_SUBMIT_DIR:-$(cd "$(dirname "$0")" && pwd)}/../../../snnbci_env.sh"   # paths.yaml -> $SNNBCI_*
 AD=$SNNBCI_AUDITORY_DATA
 OUT=$SNNBCI_WORKSPACE/final_results/audio_novel; mkdir -p $OUT
 export OMP_NUM_THREADS=3

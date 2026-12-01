@@ -8,9 +8,10 @@ Speck2f neuromorphic chip.
 
 ```
 snndec/      the shared model: LSNN and Speck SNN in one class, their configs, training, checkpoint loaders
-chip/        running the Speck SNNs on the chip: threshold calibration, readout refits, deploy bundle, benchmark
+chip/        running the Speck SNNs on the chip: threshold calibration, readout refits, devkit bundles, benchmark
 motor/       Motor I and II: datasets, training, evaluation of every decoder (incl. the chip)
-audio/       heard words: cohorts from the raw recordings, label review (labels/), Speck SNN training (speck/)
+audio/       heard words: cohorts from the raw recordings, label review (labels/), LSNN and Speck SNN training (speck/;
+             the development rounds in speck/rounds/)
 speech/      attempted speech: the speech SNN package (snnDecoder/), training and chip scripts, scoring (analysis/)
 figures/     every figure, table and video of the paper, built from stored results
 tests/       parity: every original checkpoint gives the same outputs through snndec
@@ -19,7 +20,7 @@ external/    third-party code, with its own license: Willett et al.'s speech RNN
 ```
 
 Each experiment keeps the training code its final networks were trained with (motor/snn_training, speech/snnDecoder,
-snndec for the audio Speck SNN, external/mikko for the audio LSNN); `snndec` loads all of their checkpoints, and
+snndec for both audio spiking decoders); `snndec` loads all of their checkpoints, and
 `tests/test_parity.py` checks that it reproduces their outputs exactly.
 
 ## 1. Environment
@@ -40,7 +41,7 @@ None is in the repository.
 |---|---|---|
 | Motor I | O'Doherty et al., [Zenodo 3854034](https://zenodo.org/record/3854034) | `motor/sbatch_scripts/train_all.sh` (fetches and bins) |
 | Motor II | Jenkins NWB sessions *(release to be added)* | `motor/nwb_conversion/`, then `train_all.sh` |
-| Audio | Heelan et al. 2019 recordings *(available on request)* | `audio/prepare_auditory_data.py`, `audio/build_word_dataset_daynorm.py --include-novel` |
+| Audio | Heelan et al. 2019 recordings *(available on request)* | `audio/prepare_auditory_data.py`, `audio/prepare_fine_bins.py`, then `audio/build_word_dataset_daynorm.py` (and again with `--fine`): the 20-word cohort `ALLWORDS_VOCAB20_DAYNORM` |
 | Speech | Willett et al. 2023, [Dryad](https://doi.org/10.5061/dryad.x69p8czpq) | `speech/scripts/rebuild_snndata.sbatch` |
 
 ## 3. Paths
@@ -62,22 +63,24 @@ fetch from one, set `oscar_user` in `paths.local.yaml`.
 | Paper figures and tables, from stored results | `cd figures && python3 collect_four.py && python3 collect_final.py && python3 collect_speck_ops.py && python3 fig_results.py` |
 | Motor: train every decoder (Slurm) | `bash motor/sbatch_scripts/train_all.sh` |
 | Motor: evaluate, software and chip | `bash motor/final_all.sh indy loco` and `bash motor/jenkins_m1_final.sh` |
-| Audio: reference decoders, LSNN and Speck SNN on 40 ms counts; calibration | `bash audio/speck/run_novel.sh`, then `bash audio/speck/calibrate_novel.sh` |
-| Audio: 4 ms LSNN and hard-reset Speck SNN (FT1) | `bash audio/speck/fine_timing.sh` |
-| Audio: final Speck SNN FS3 (soft reset, membrane floor -3), training and calibration; devkit bundle | `bash audio/speck/fine_soft.sh`, `python3 audio/speck/fine_soft_summary.py`; `bash chip/make_deploy_bundle_fine_soft.sh` |
+| Audio: reference decoders (KF, WF, LSTM, GRU, ...; Docker) | `cd audio && python3 run_auditory_experiment.py --subject <Neil/Gomez> --region aSTG --date ALLWORDS_VOCAB20_DAYNORM --all-decoders --epochs 100 --units 1024` |
+| Audio: LSNN (Slurm; two arms, chosen on validation word identification) | Mac `bash audio/speck/final20_upload.sh`; Oscar `bash audio/speck/final20_submit.sh`, progress `bash oscar_check.sh`; Mac `bash audio/speck/final20_eval.sh` |
+| Audio: Speck SNN (FS3: soft reset, membrane floor -3), training and calibration; devkit bundle | `bash audio/speck/final20_speck.sh`; `bash chip/make_deploy_bundle_audio.sh` |
+| Audio: scores, figure data | `cd figures && python3 collect_audio_intelligibility.py && python3 collect_audio_estoi.py && python3 collect_audio_fidelity.py && python3 collect_fine_ops.py` |
+| Audio: how the recipes were chosen (earlier 23-word cohort) | `audio/speck/rounds/README.md` |
 | Speech: LSNN (Slurm) | `speech/scripts/configs/final_lsnn.txt` (command in its header) |
-| Speech: Speck SNN V2+C, hard reset (Slurm) | `cd speech/scripts && bash submit_r20.sh` |
 | Speech: final Speck SNN S3 (V2+C with soft reset, membrane floor -3; Slurm) | `cd speech/scripts && bash submit_r21.sh` (config `speck_r21.txt`, S3_soft_floor3) |
 | Speech: chip run, readout refit, scoring | `speech/scripts/speech_chip.py`, `refit_readout.py`; devkit bundle `bash chip/make_deploy_bundle_speech_s3.sh`; then `figures/final_speech_r21s3.py` (V2+C: `final_speech_v2c.py`) |
-| Speech: phoneme 5-gram on saved logits (comparison only) | `python3 speech/scripts/ngram_lm.py --logits X_logits.npz --data-dir snnData --keys perTrialPER_final_v2c.json --order 5 --beam 32 --out X.json` |
+| Speech: phoneme 5-gram on saved logits (the reported speech results) | `python3 speech/scripts/ngram_lm.py --logits X_logits.npz --data-dir snnData --keys perTrialPER_final_v2c.json --order 5 --beam 32 --out X.json` |
 | Speech: comparison with the paper RNN | `speech/analysis/run_compare.sbatch` (`LM_DIR=none`: no language model needed) |
-| Every Speck network on a devkit | `bash chip/make_deploy_bundle.sh` (a self-contained bundle) |
+| Each final Speck SNN on a devkit | `chip/make_deploy_bundle_{audio,motor_soft,jenkins_soft,speech_s3}.sh` (self-contained bundles; superseded ones in `chip/rounds/`) |
 | Parity check | `python3 tests/test_parity.py` |
 
 Notes:
 
-- The code exactly as it trained the final networks on the cluster, and every exploratory round, are in the git tag
-  `as-assembled` (`git checkout as-assembled -- oscar/`).
+- The code exactly as it trained the final networks on the cluster, and every exploratory round, are in the git tags
+  `as-assembled` (`git checkout as-assembled -- oscar/`) and `pre-cleanup-2026-12-01` (the audio rounds' launch and
+  check scripts as they ran).
 - Evaluation on another machine matches the stored results to about 0.1% (PyTorch builds differ), not digit for
   digit; the figures are built from the stored results.
 

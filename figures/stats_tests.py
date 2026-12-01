@@ -31,7 +31,6 @@ COMPARISONS = [  # (experiment, metric, group or None for all, decoder a, decode
     ("audio", "word_id", None, "speck", "lsnn"), ("audio", "word_id", None, "speck", "wf"),
     ("audio", "band_r", None, "lsnn", "wf"), ("audio", "band_r", None, "lsnn", "lstm"), ("audio", "band_r", None, "lsnn", "gru"),
     ("audio", "band_r", None, "speck", "wf"), ("audio", "band_r", None, "speck", "speck_float"),
-    ("audio", "band_r", None, "lsnn", "lsnn_40stream"), ("audio", "band_r", None, "speck", "speck_40"),   # 4 ms vs 40 ms
     ("speech", "per", None, "lsnn", "paper_rnn"), ("speech", "per", None, "lsnn", "lstm"),
     ("speech", "per", None, "speck", "speck_float"),
     # with the phoneme 5-gram (collect_speech_lm.py), the speech headline since 2026-11-27
@@ -41,7 +40,6 @@ COMPARISONS = [  # (experiment, metric, group or None for all, decoder a, decode
 ]
 LABEL = {"aegru": "autoencoder GRU (re-impl.)", "lsnn": "LSNN", "qrnn": "QRNN", "lstm": "LSTM", "speck": "Speck (chip)", "wf": "Wiener filter",
          "kf": "Kalman filter", "gru": "GRU", "speck_float": "Speck (software)", "paper_rnn": "paper RNN",
-         "lsnn_40stream": "LSNN at 40 ms", "speck_40": "Speck at 40 ms (chip)",
          "lsnn_lm": "LSNN + 5-gram", "paper_rnn_lm": "paper RNN + 5-gram", "speck_lm": "Speck (chip) + 5-gram",
          "lstm_lm": "LSTM + 5-gram", "kf_lm": "Kalman filter + 5-gram"}
 EXP = {"motor1": "Motor (I)", "motor2": "Motor (II)", "audio": "Audio", "speech": "Speech"}

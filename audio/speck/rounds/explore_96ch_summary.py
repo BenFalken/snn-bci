@@ -4,7 +4,7 @@ driven output with its readout refitted, r_event_refit, the number P5's calibrat
 before the runs: a variant replaces P5 only if its mean validation r beats P5's for both monkeys. Test scores are
 printed only with --show-test, after that decision.
 
-    python3 audio/speck/explore_96ch_summary.py [--show-test]
+    python3 audio/speck/rounds/explore_96ch_summary.py [--show-test]
 """
 import argparse
 import json
@@ -13,7 +13,7 @@ from pathlib import Path
 
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 from paths import WORKSPACE  # noqa: E402
 
 FINAL = WORKSPACE / "final_results"

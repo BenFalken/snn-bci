@@ -1,5 +1,5 @@
 """
-EXPLORATORY (2026-11-26): the motor Speck SNN with soft reset and a membrane floor of -3 (speck_delay_soft) against
+The comparison that adopted soft reset for motor (2026-11-26; adopted 2026-11-27): the motor Speck SNN with soft reset and a membrane floor of -3 (speck_delay_soft) against
 the final hard-reset one (speck_delay), both selected on the validation split, compared as they would run on the chip.
 
 Per session:

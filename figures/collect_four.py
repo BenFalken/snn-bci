@@ -23,8 +23,7 @@ import numpy as np
 import pandas as pd
 
 from collect_fidelity import align_raw, fisher_mean_r, sound_frames, spectral_r
-from collect_final import (AUDIO, AUDIO_NAMES, AUDIO_SEEDS, FINAL, HERE, MOTOR, MOTOR_NAMES, SAMPLES_BEFORE, WORDS,
-                           speech_rows)
+from collect_final import (FINAL, HERE, MOTOR, MOTOR_NAMES, speech_rows)
 
 PER_TRIAL = FINAL / "perTrialPER_final_r21s3.json"  # perTrialPER_final.json + round 21 S3 (final since 2026-11-26) on the same 600 sentences
 PER_TRIAL_NAMES = {"RNN": "paper_rnn", "GRU96": "gru", "LSTM96": "lstm", "LSNN": "lsnn", "SpeckR21S3": "speck_float",
@@ -82,44 +81,15 @@ def motor_rows(exp, subjects):
 
 
 def audio_rows():
-    """2026-11-18: the expanded cohorts, both monkeys (collect_audio_novel.py -> data/audio_novel_fidelity.csv): every
-    test utterance, vocabulary and novel words; group = the monkey. The earlier Neil-only rows: audio_rows_neil20."""
-    t = pd.read_csv(HERE / "data" / "audio_novel_fidelity.csv")
+    """The final audio decoders, both monkeys, every test utterance (collect_audio_fidelity.py -> data/audio_fidelity.csv);
+    group = the monkey."""
+    t = pd.read_csv(HERE / "data" / "audio_fidelity.csv")
     t = t[t.decoder != "speck_chip_trained"]
     rows = []
     for r in t.itertuples():
         g = r.monkey.lower()
         rows.append(("audio", g, r.utterance, r.decoder, "band_r", r.band_r))
         rows.append(("audio", g, r.utterance, r.decoder, "rho_word", r.rho_word))
-    return rows
-
-
-def audio_rows_neil20():
-    pipe = AUDIO / WORDS / "pipeline"
-    eps = [r for r in csv.DictReader(open(AUDIO / WORDS / "prep" / "epochs.csv")) if r["split"] == "test"]
-    base = min(int(r["frame_start"]) for r in eps) - SAMPLES_BEFORE
-    y = np.load(pipe / "window_targets_test.npy")
-    preds = {d: [np.load(pipe / f"{k}_predict_test.npy")] for k, d in AUDIO_NAMES.items()
-             if (pipe / f"{k}_predict_test.npy").is_file()}
-    if "kf" in preds:                               # the Kalman filter's frame split, put on the window split's frames
-        preds["kf"] = [align_raw(pipe, preds["kf"][0])]
-    for name, kind in (("speck", "chip_refit"), ("speck_float", "float")):
-        preds[name] = [np.load(FINAL / f"audio_preds/words_P5_{s}/{kind}.npy") for s in AUDIO_SEEDS]
-    rows = []
-    for r in eps:
-        a, b = int(r["frame_start"]) - SAMPLES_BEFORE - base, int(r["frame_end"]) - SAMPLES_BEFORE - base
-        if a < 0 or b > len(y):
-            continue
-        word = f"{r['word']}_{r['date']}_{r['epoch_idx']}"
-        m = sound_frames(y[a:b].mean(1))
-        for d, ps in preds.items():
-            ok = np.isfinite(ps[0][a:b, 0])
-            if ok.sum() < 3:
-                continue
-            rows.append(("audio", "word", word, d, "band_r",
-                         np.mean([fisher_mean_r(y[a:b][ok], p[a:b][ok]) for p in ps])))
-            rows.append(("audio", "word", word, d, "rho_word",
-                         np.mean([spectral_r(y[a:b][m & ok], p[a:b][m & ok]) for p in ps])))
     return rows
 
 

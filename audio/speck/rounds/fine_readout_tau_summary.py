@@ -6,7 +6,7 @@ Rule, fixed before the refits: for FT1 (the 4 ms network), the factor with the b
 the trained time constant (factor 1) only if it beats factor 1 for BOTH monkeys; otherwise factor 1 stays. P5 is
 shown as the control (is any gain specific to real spike timing?) and is not changed. Test only with --show-test.
 
-    python3 audio/speck/fine_readout_tau_summary.py [--show-test]
+    python3 audio/speck/rounds/fine_readout_tau_summary.py [--show-test]
 """
 import argparse
 import sys

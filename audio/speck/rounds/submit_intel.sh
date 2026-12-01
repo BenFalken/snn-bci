@@ -2,15 +2,15 @@
 # EXPLORATORY round W (runs_intel.txt), step 2 of 3, ON OSCAR, from the repository root: one CPU array per monkey
 # (15 runs each: WL1, WL3, WLT, WLA, WS3 x 3 seeds) with run_array.sbatch. Networks go to
 # $SNNBCI_OSCAR_HOME/scratch/audio_intel_<M>/<run>/ (best.pt, train.log, done); nothing else is touched.
-#   bash audio/speck/submit_intel.sh            (ARRAY=0-14 by default; MONKEYS="Neil Gomez")
-# Settings: RUNS_LIST (default runs_intel.txt; round X: audio/speck/runs_intel2.txt), ARRAY, MONKEYS, CPUS (2), TIME (24:00:00).
+#   bash audio/speck/rounds/submit_intel.sh            (ARRAY=0-14 by default; MONKEYS="Neil Gomez")
+# Settings: RUNS_LIST (default runs_intel.txt; round X: audio/speck/rounds/runs_intel2.txt), ARRAY, MONKEYS, CPUS (2), TIME (24:00:00).
 # Round X (2026-11-30):
-#   RUNS_LIST=audio/speck/runs_intel2.txt ARRAY=0,2,3,5,7,8,10,12,13 TIME=36:00:00 bash audio/speck/submit_intel.sh
-#   RUNS_LIST=audio/speck/runs_intel2.txt ARRAY=1,4,6,9,11,14 CPUS=8 TIME=72:00:00 bash audio/speck/submit_intel.sh
-source "$(cd "$(dirname "$0")" && pwd)/../../snnbci_env.sh"
+#   RUNS_LIST=audio/speck/rounds/runs_intel2.txt ARRAY=0,2,3,5,7,8,10,12,13 TIME=36:00:00 bash audio/speck/rounds/submit_intel.sh
+#   RUNS_LIST=audio/speck/rounds/runs_intel2.txt ARRAY=1,4,6,9,11,14 CPUS=8 TIME=72:00:00 bash audio/speck/rounds/submit_intel.sh
+source "$(cd "$(dirname "$0")" && pwd)/../../../snnbci_env.sh"
 set -eo pipefail
 mkdir -p audio/speck/logs
-L=${RUNS_LIST:-audio/speck/runs_intel.txt}
+L=${RUNS_LIST:-audio/speck/rounds/runs_intel.txt}
 N=$(grep -cv '^[[:space:]]*\(#\|$\)' $L)
 for m in ${MONKEYS:-Neil Gomez}; do
   D=$SNNBCI_OSCAR_HOME/scratch/audio_intel_data/$m

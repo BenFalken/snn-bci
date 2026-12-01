@@ -27,7 +27,7 @@ import pandas as pd
 import torch
 
 from collect_efficiency import energy_uj
-from collect_final import AUDIO_SPECK_RUN  # noqa: E402  (the audio Speck SNN in use)
+from collect_final import AUDIO_SPECK_RUN, audio_ckpt, audio_pipeline  # noqa: E402  (the final audio Speck SNN)
 
 HERE = Path(__file__).parent
 SNNDEC = ROOT
@@ -85,14 +85,11 @@ def audio():
     from audio_chip import BURN
     from snndec.evaluate import recording_file
     rows = []
-    # 2026-11-18: the final audio networks, P5 on the expanded cohorts of both monkeys, 3 seeds each
-    AD = AUDITORY_DATA
-    SD = SNN_RUNS
+    # the final audio Speck SNN (collect_final.AUDIO_SPECK_RUN), both monkeys, 3 seeds each
     for monkey, seed in [(m, s) for m in ("Neil", "Gomez") for s in ("s11", "s1337", "s99")]:
-        # the audio Speck SNN on real 4 ms spikes (FS3 since 2026-11-26: collect_final.AUDIO_SPECK_RUN; FT1 before)
-        model, info = load(str(SD / f"audio_fine_{monkey}/{AUDIO_SPECK_RUN}_{seed}/best.pt"))
+        model, info = load(str(audio_ckpt(AUDIO_SPECK_RUN, monkey, seed)))
         model.eval()
-        pipe = AD / monkey / "aSTG/ALLWORDS_NOVEL_DAYNORM/pipeline"
+        pipe = audio_pipeline(monkey)
         rec, W, n = data.audio_recording(str(pipe), recording_file(info))
         if info.get("channels") is not None:
             rec = rec[:, list(info["channels"])]
@@ -107,7 +104,7 @@ def audio():
               f"spikes {np.round(r, 1)}")
     a, m = np.mean(rows, 0)
     return dict(experiment="audio", accs=a, macs=m, energy_uj=energy_uj(m, a), n=len(rows),
-                note=f"{AUDIO_SPECK_RUN} (real 4 ms spikes) on the expanded cohorts, monkeys N and G x 3 seeds, test stream; per 40 ms output = 10 chip steps")
+                note=f"{AUDIO_SPECK_RUN} (real 4 ms spikes) on the 20-word cohorts, monkeys N and G x 3 seeds, test stream; per 40 ms output = 10 chip steps")
 
 
 def speech():

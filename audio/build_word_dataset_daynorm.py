@@ -1,8 +1,9 @@
 """
 build_word_dataset_daynorm.py
 
-Builds ALLWORDS_VERIFIED_DAYNORM: every human-verified word epoch (word_human_verified_log.csv, the 20-word
-vocabulary; macaque calls, chirps, novel sounds and unlabelled clips are left out), with
+Builds the audio cohort (default ALLWORDS_VOCAB20_DAYNORM, the final one): every human-verified word epoch
+(word_human_verified_log.csv, the 20-word vocabulary of Heelan et al.; macaque calls, chirps, novel sounds and unlabelled
+clips are left out), with
 
   - per-day normalization of the neural features: each day's features are z-scored per channel with statistics from
     that day's TRAIN epochs only (frozen, then applied to its valid/test epochs too, so it stays deployable), and
@@ -15,17 +16,19 @@ vocabulary; macaque calls, chirps, novel sounds and unlabelled clips are left ou
     that the pipeline's 80/10/10 split by position falls exactly on the epoch boundaries (no epoch is shared by two
     splits).
 
-Written under pipeline_data/<subject>/<region>/ALLWORDS_VERIFIED_DAYNORM/:
+Written under pipeline_data/<subject>/<region>/<name>/:
   pipeline/features.npy          per-day z-scored, clipped features (every pipeline decoder and the LSNN)
   pipeline/features_counts_daynorm.npy   spike counts divided by each day's train-epoch SD per channel, never
                                  negative (the Speck SNN, which takes events; a host could apply this gain)
   pipeline/targets.npy           mel targets as recorded
   prep/epochs.csv                one row per epoch: split, word, date, session, epoch_idx, first and last frame
 
-Usage:
+Usage (the final cohorts; both splits follow the rule above: Neil's reproduces its original 20-word split exactly):
     python3 build_word_dataset_daynorm.py --subject Neil --region aSTG
+    python3 build_word_dataset_daynorm.py --subject Neil --region aSTG --fine      (+ the 4 ms inputs)
 then
-    python3 run_auditory_experiment.py --subject Neil --region aSTG --date ALLWORDS_VERIFIED_DAYNORM --all-decoders
+    python3 run_auditory_experiment.py --subject Neil --region aSTG --date ALLWORDS_VOCAB20_DAYNORM --all-decoders \
+        --epochs 100 --units 1024
 """
 
 import argparse
@@ -41,7 +44,7 @@ from prepare_auditory_data import BIN_MS
 SAMPLING_RATE = 30000.0
 TRAIN_DECIMAL, VALID_DECIMAL = 0.80, 0.10
 SAMPLES_BEFORE = SAMPLES_AFTER = 8
-NAME = "ALLWORDS_VERIFIED_DAYNORM"
+NAME = "ALLWORDS_VOCAB20_DAYNORM"
 MIN_HELD_OUT = 10       # a word with fewer epochs (e.g. the novel 'goo', 'blue') goes to train only
 
 
@@ -183,7 +186,7 @@ def main():
     ap.add_argument("--keep-split-from", default=None, help="an earlier cohort's prep/epochs.csv: its epochs keep "
                     "their split")
     ap.add_argument("--name", default=NAME)
-    ap.add_argument("--fine", action="store_true", help="EXPLORATORY spike-timing pilot: rebuild this cohort exactly "
+    ap.add_argument("--fine", action="store_true", help="the 4 ms inputs of the spiking decoders: rebuild this cohort exactly "
                     "(checked against its existing files, which are not rewritten) and write only its 4 ms inputs "
                     "from each day's features_4ms.npy (audio/prepare_fine_bins.py): pipeline/features_4ms_counts.npy "
                     "(raw crossings) and features_4ms_counts_daynorm.npy (divided by the day's 40 ms train SD), "

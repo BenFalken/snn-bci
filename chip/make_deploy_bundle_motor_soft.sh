@@ -1,5 +1,5 @@
 #!/bin/bash
-# EXPLORATORY (motor soft reset, speck_delay_soft): builds $SNNBCI_WORKSPACE/speck_deploy_motor_soft.zip, the Motor (I)
+# FINAL (motor soft reset, speck_delay_soft; adopted 2026-11-27): builds $SNNBCI_WORKSPACE/speck_deploy_motor_soft.zip, the Motor (I)
 # Speck SNNs (indy 36 + loco 9 sessions) trained with soft reset and a membrane floor of -3, validation-selected
 # (per_session_delay_soft_binarized_val), each at its label-free layer-1 factor (motor/speck_l1_factors_val_soft.txt,
 # from chip/motor_soft_compare.py), with the trained readout, on the devkit: the same pipeline, wait and test trials as
@@ -8,7 +8,7 @@
 #   SOFT=~/Downloads/motor_val_soft bash chip/make_deploy_bundle_motor_soft.sh
 # On the Speck laptop, devkit plugged in (MOTOR_DATA = the speck_per_session/data folder the final run used):
 #   unzip speck_deploy_motor_soft.zip && cd speck_deploy_motor_soft && bash run.sh check && bash run.sh motor MOTOR_DATA
-# (~3 h, Speck only) then send back results/. Nothing final is touched: results go to results/motor/final_v3_soft/.
+# (~3 h, Speck only) then send back results/. Results go to results/motor/final_v3_soft/.
 source "${SLURM_SUBMIT_DIR:-$(cd "$(dirname "$0")" && pwd)}/../snnbci_env.sh"
 set -euo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"; DL="$SNNBCI_WORKSPACE"; SOFT="${SOFT:-$DL/motor_val_soft}"
@@ -26,7 +26,7 @@ done
 [ "$n" -eq 45 ] || { echo "expected 45 sessions, got $n"; exit 1; }
 cat > "$T/run.sh" <<'RUN'
 #!/bin/bash
-# Motor (I) soft-reset Speck SNNs on the devkit (EXPLORATORY; see snn-bci/chip/make_deploy_bundle_motor_soft.sh):
+# Motor (I) soft-reset Speck SNNs on the devkit (FINAL; see snn-bci/chip/make_deploy_bundle_motor_soft.sh):
 #   bash run.sh check                        packages and the devkit
 #   bash run.sh motor MOTOR_DATA [subj ...]  Speck only, default indy loco (~3 h); MOTOR_DATA = this laptop's
 #                                            speck_per_session/data folder (snn_datasets/ and dataset/), as for final_v3

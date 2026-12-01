@@ -192,28 +192,6 @@
   "p": 2.4698090035910073e-05
  },
  {
-  "experiment": "audio",
-  "metric": "band_r",
-  "a": "lsnn",
-  "b": "lsnn_40stream",
-  "n": 79,
-  "median_difference": 0.037613369680479014,
-  "a_better": 70,
-  "W": 324.0,
-  "p": 8.348309908592712e-10
- },
- {
-  "experiment": "audio",
-  "metric": "band_r",
-  "a": "speck",
-  "b": "speck_40",
-  "n": 79,
-  "median_difference": 0.0311394079199947,
-  "a_better": 62,
-  "W": 431.0,
-  "p": 1.9628629921742217e-08
- },
- {
   "experiment": "speech",
   "metric": "per",
   "a": "lsnn",

@@ -4,13 +4,13 @@
 # FT1 (fine_soft_summary.py). Writes only new folders:
 #   networks     $SNNBCI_SNN_RUNS/audio_fine_<monkey>/<variant>_<seed>/
 #   calibration  $SNNBCI_WORKSPACE/final_results/audio_fine/<monkey>_<variant>_<seed>/
-#   bash audio/speck/fine_soft.sh > $SNNBCI_SNN_RUNS/audio_fine_soft.log 2>&1      (from the repository root)
-source "${SLURM_SUBMIT_DIR:-$(cd "$(dirname "$0")" && pwd)}/../../snnbci_env.sh"   # paths.yaml -> $SNNBCI_*
+#   bash audio/speck/rounds/fine_soft.sh > $SNNBCI_SNN_RUNS/audio_fine_soft.log 2>&1      (from the repository root)
+source "${SLURM_SUBMIT_DIR:-$(cd "$(dirname "$0")" && pwd)}/../../../snnbci_env.sh"   # paths.yaml -> $SNNBCI_*
 set -o pipefail
-SD=$(cd "$(dirname "$0")/../.." && pwd); cd "$SD"
+SD=$(cd "$(dirname "$0")/../../.." && pwd); cd "$SD"
 AD=$SNNBCI_AUDITORY_DATA
 OUT=$SNNBCI_WORKSPACE/final_results/audio_fine; mkdir -p "$OUT"
-LIST=audio/speck/runs_fine_soft.txt
+LIST=audio/speck/rounds/runs_fine_soft.txt
 for m in ${MONKEYS:-Neil Gomez}; do
   echo "[train start] $m $(date +%H:%M)"
   DATA=$AD/$m/aSTG/ALLWORDS_NOVEL_DAYNORM/pipeline ROOT=$SNNBCI_SNN_RUNS/audio_fine_$m P=${P:-4} THREADS=${THREADS:-3} \
@@ -33,5 +33,5 @@ cal() {
 export -f cal; export AD OUT SNNBCI_SNN_RUNS
 for m in ${MONKEYS:-Neil Gomez}; do grep -v '^[[:space:]]*\(#\|$\)' $LIST | cut -d'|' -f1 | xargs -n1 echo "$m"; done \
     | xargs -P 3 -L 1 bash -c 'cal $0 $1'
-python3 audio/speck/fine_soft_summary.py
+python3 audio/speck/rounds/fine_soft_summary.py
 echo "FINE SOFT DONE $(date +%H:%M)"

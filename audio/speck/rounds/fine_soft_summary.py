@@ -6,7 +6,7 @@ refitted, as FT1 was calibrated.
 Decision rule, fixed before the runs: a variant counts as an improvement only if its mean per-word band r (the paper's
 metric) beats FT1's for both monkeys on validation. Test scores only with --show-test, after that decision.
 
-    python3 audio/speck/fine_soft_summary.py [--show-test]
+    python3 audio/speck/rounds/fine_soft_summary.py [--show-test]
 """
 import argparse
 import json

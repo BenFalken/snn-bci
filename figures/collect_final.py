@@ -8,9 +8,8 @@ Fidelity, one row per (experiment, group, session, decoder, metric), each experi
     jenkins  the same for monkey J (192 channels, its own experiment: denser input and a different Speck SNN)
              (final_v2/<subject>/combined_metrics.json: every decoder, the Speck SNN scored on the chip at a 3 ms wait
              with each session's layer 1 factor, chosen without labels on training data)
-    audio    spectral match within each held-out word (rho_word: sound frames only, one point per word epoch) of the
-             verified-word cohort; the Speck SNN is the hard-reset words network on the chip (layer 1 x4), averaged
-             over its 3 seeds per word, with the same network in software as speck_float
+    audio    band r and spectral match within each held-out word (rho_word: sound frames only), every final decoder on
+             the 20-word cohort of monkeys N and G (AUDIO_* below); the spiking decoders' 3 seeds averaged per word
     speech   phoneme error per session, greedy, no language model (decoderComparison_final.json); the Speck SNN is
              round 17's S3 (top 128 channels x 4 delays, chosen 2026-11-16 for the 4-delay structure the other
              Speck SNNs share) on the chip at layer 1 x2.5 (speech_speck/results/S3/chip.json), S3 in software as
@@ -51,29 +50,52 @@ BENCH = DL / "results_final_batch/final_bench.json"
 # -3; final_speech_r21s3.py). Round 20 V2+C (hard reset; final_results/speech_v2c, final_speech_v2c.py) was until then.
 SPEECH_S3 = DL / "final_results/speech_r21s3"
 SPEECH_CHIP = SPEECH_S3 / "chip.json"
-# 2026-11-26: the audio Speck SNN is FS3 (FT1's recipe with soft reset and a membrane floor of -3; audio/speck/
-# runs_fine_soft.txt), which beat FT1 on validation for both monkeys (fine_soft_summary.py); devkit run of
-# speck_deploy_fine_soft.zip. FT1 (hard reset; results_deploy_fine, FT1_spikes) was the audio Speck SNN until then.
-AUDIO_SPECK_CHIP = DL / "results_fine_soft" / "audio"   # devkit results: <monkey>_<TAG>_<seed>.json, preds_<monkey>_<TAG>_<seed>/
-AUDIO_SPECK_TAG = "FS3"
 # 2026-11-27: Motor (I)'s Speck SNNs are the soft-reset ones (speck_deploy_motor_soft.zip on the devkit). The hard-reset
 # run: results_snn_bci_laptop_final/motor/final_v3. 2026-11-28: monkey J's too (JENKINS_CHIP: speck_deploy_jenkins_soft.zip
 # on the devkit; hard reset, results_deploy_jenkins_val, until then).
 MOTOR_SPECK = DL / "results_motor_soft/motor/final_v3_soft"
 JENKINS_CHIP = DL / "results_jenkins_soft"            # Motor (II) Speck SNNs on the devkit: <session>.json, _arrays.npz
-AUDIO_SPECK_RUN = "FS3_soft_floor3"                     # training run / calibration folder name (audio_fine_<monkey>/<RUN>_<seed>)
-# 2026-11-30: the audio LSNN is WLT (round W, audio/speck/runs_intel.txt: LS1's recipe with synapses of 20-300 ms and the
-# frame-to-frame loss at weight 1), which beat LS1 on validation word identification for both monkeys with band r up
-# (collect_audio_intelligibility.py --split valid). Neil s1337 stopped at Slurm's 24 h limit (epoch 48; best.pt = its
-# best validation epoch). LS1 (final_results/audio_fine/<M>_LS1_fine_<seed>) was the audio LSNN until then; it is kept
-# as the comparison lane "lsnn_LS1". Same architecture and input as LS1, so LS1's CPU latency/energy measurement stands.
-AUDIO_LSNN_DIR = FINAL / "audio_intel"                   # <monkey>_<RUN>_<seed>/preds/{test,valid}.npy (snndec.evaluate)
-AUDIO_LSNN_RUN = "WLT_deriv1_tau300"
-AUDIO_LSNN_TRAIN = "audio_intel"                         # networks: $SNNBCI_SNN_RUNS/<this>_<monkey>/<RUN>_<seed>/best.pt
+# ---- audio: the FINAL decoders (2026-12-01), every one trained on the 20-word cohort (Heelan et al.'s vocabulary;
+# the novel words bloop, pop and goop dropped), 3 seeds for the spiking decoders. Every audio script reads these.
+#   reference decoders  the cohort's own pipeline folder (audio/run_auditory_experiment.py): <decoder>_predict_<split>.npy
+#   LSNN                audio/speck/runs_final20_lsnn.txt on Oscar (WLT stopped on the full objective; F20S, or F20RS
+#                       with lighter regularization if it wins validation word ID), scored by audio/speck/final20_eval.sh
+#   Speck SNN           audio/speck/runs_final20_speck.txt (FS3: soft reset, membrane floor -3), calibrated by
+#                       audio/speck/final20_speck.sh, run on the devkit (chip/make_deploy_bundle_audio.sh)
+AUDIO_COHORT = "ALLWORDS_VOCAB20_DAYNORM"
+AUDIO_RUNS = "audio_final20"                             # networks: $SNNBCI_SNN_RUNS/<this>_<monkey>/<run>_<seed>/best.pt
+AUDIO_OUT = FINAL / "audio_final20"                      # scores and calibration: <monkey>_<run>_<seed>/
+AUDIO_LSNN_ARMS = ("F20S", "F20RS")                      # the two LSNN arms; the chosen one is AUDIO_LSNN_RUN
+AUDIO_LSNN_RUN = "F20S"                                  # PROVISIONAL until validation word ID picks the arm
+AUDIO_SPECK_RUN = "F20_FS3"
+AUDIO_SPECK_CHIP = DL / "results_audio_final20" / "audio"   # devkit results: <monkey>_<run>_<seed>.json, preds_<...>/
+AUDIO_SPECK_TAG = AUDIO_SPECK_RUN
 
 
-def audio_lsnn_preds(monkey, seed, split="test"):
-    return AUDIO_LSNN_DIR / f"{monkey}_{AUDIO_LSNN_RUN}_{seed}" / "preds" / f"{split}.npy"
+def audio_pipeline(monkey):
+    from repo_paths import AUDITORY_DATA
+    return Path(AUDITORY_DATA) / monkey / "aSTG" / AUDIO_COHORT / "pipeline"
+
+
+def audio_ckpt(run, monkey, seed):
+    from repo_paths import SNN_RUNS
+    return Path(SNN_RUNS) / f"{AUDIO_RUNS}_{monkey}" / f"{run}_{seed}" / "best.pt"
+
+
+def audio_lsnn_preds(monkey, seed, split="test", run=None):
+    """The LSNN's predictions, streamed over the whole recording (snndec.evaluate)."""
+    return AUDIO_OUT / f"{monkey}_{run or AUDIO_LSNN_RUN}_{seed}" / "preds" / f"{split}.npy"
+
+
+def audio_speck_model_preds(monkey, seed, split="test"):
+    """The Speck SNN in the chip model, readout refitted (calibration; the chip itself runs only on test)."""
+    return AUDIO_OUT / f"{monkey}_{AUDIO_SPECK_RUN}_{seed}" / "refit" / \
+        f"preds_event_refit{'' if split == 'test' else '_valid'}.npy"
+
+
+def audio_speck_chip_preds(monkey, seed):
+    """The Speck SNN on the devkit, readout refitted, test split."""
+    return AUDIO_SPECK_CHIP / f"preds_{monkey}_{AUDIO_SPECK_TAG}_{seed}" / monkey / "chip_refit.npy"
 
 MOTOR_NAMES = {"kf": "kf", "wf": "wf", "lstm": "lstm", "qrnn": "qrnn", "snn": "lsnn", "speck": "speck"}
 AUDIO_NAMES = {"kalman_filter": "kf", "wiener_filter": "wf", "lstm_rnn": "lstm", "lsnn": "lsnn", "gru_rnn": "gru",
@@ -99,26 +121,12 @@ def motor_rows():
 
 
 def audio_rows():
-    """Spectral match per held-out word epoch (sound frames only), as collect_fidelity.word_rows, plus the Speck SNN
-    on the chip and in software, its 3 seeds averaged per word."""
-    pipe = AUDIO / WORDS / "pipeline"
-    eps = [r for r in csv.DictReader(open(AUDIO / WORDS / "prep" / "epochs.csv")) if r["split"] == "test"]
-    base = min(int(r["frame_start"]) for r in eps) - SAMPLES_BEFORE
-    y = np.load(pipe / "window_targets_test.npy")
-    preds = {d: [np.load(pipe / f"{k}_predict_test.npy")] for k, d in AUDIO_NAMES.items()
-             if (pipe / f"{k}_predict_test.npy").is_file()}
-    for name, kind in (("speck", "chip_refit"), ("speck_float", "float")):
-        preds[name] = [np.load(FINAL / f"audio_preds/words_P5_{s}/{kind}.npy") for s in AUDIO_SEEDS]
-    rows = []
-    for r in eps:
-        a, b = int(r["frame_start"]) - SAMPLES_BEFORE - base, int(r["frame_end"]) - SAMPLES_BEFORE - base
-        if a < 0 or b > len(y):
-            continue
-        m = sound_frames(y[a:b].mean(1))
-        for d, ps in preds.items():
-            v = np.mean([spectral_r(y[a:b][m], p[a:b][m]) for p in ps])
-            rows.append(("audio", "word", f"{r['word']}_{r['date']}_{r['epoch_idx']}", d, "rho_word", v))
-    return rows
+    """Spectral match per held-out word (sound frames only) and band r, every final audio decoder, both monkeys
+    (collect_audio_fidelity.rows_for; the spiking decoders' 3 seeds averaged per word)."""
+    from collect_audio_fidelity import rows_for
+    return [("audio", m.lower(), uid, d, metric, v)
+            for m in ("Neil", "Gomez") for m_, uid, _, d, br, rw in rows_for(m)
+            for metric, v in (("band_r", br), ("rho_word", rw))]
 
 
 def speech_rows():

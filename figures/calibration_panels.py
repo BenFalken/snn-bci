@@ -14,7 +14,7 @@ import numpy as np
 from matplotlib.patches import FancyArrowPatch, FancyBboxPatch, Rectangle
 
 import style
-from collect_final import AUDIO_SPECK_RUN  # noqa: E402  (the audio Speck SNN in use)
+from collect_final import AUDIO_OUT, AUDIO_SPECK_RUN  # noqa: E402  (the final audio Speck SNN)
 
 HERE = Path(__file__).parent
 DL = WORKSPACE
@@ -92,7 +92,7 @@ def sweeps():
         r = {float(k): v for k, v in d["results"].items() if k.replace(".", "", 1).isdigit()}
         out.append(("Jenkins", C_MOTOR, "-", float(d["chosen_scale"]),
                     {k: v["agreement_r"] for k, v in r.items()}, {k: d["rmse_trained"] / v["rmse"] for k, v in r.items()}))
-    for f in sorted((DL / "final_results/audio_fine").glob(f"*_{AUDIO_SPECK_RUN}_*/sweep.json")):   # audio, real 4 ms spikes: N, G x 3
+    for f in sorted(AUDIO_OUT.glob(f"*_{AUDIO_SPECK_RUN}_*/sweep.json")):   # the final audio Speck SNN: N, G x 3
         d = json.load(open(f))
         r = {float(k): v for k, v in d["results"].items()}
         out.append(("audio", C_AUDIO, "-", float(d["chosen_scale"]),
@@ -231,7 +231,8 @@ def panel_gains(ax):
         # 2026-11-26, round 21 S3 (results_s3_full): real chip, trained readout 0.4166 (its counts read by the trained
         # readout) and refitted 0.4044, against 0.3959 in software, 680 sentences (V2+C until then: 0.4952 / 0.4396 / 0.4435)
         ("speech\n(real chip, 680 sentences)", (1 - 0.4166) / (1 - 0.3959), (1 - 0.4044) / (1 - 0.3959), C_SPEECH, True),
-        # 2026-11-26, real 4 ms spikes (FS3, collect_audio_novel.py): mean within-word spectral match, 3 seeds, real chip,
+        # TO UPDATE from the final devkit run (collect_audio_fidelity.py: speck_chip_trained / speck / speck_float, mean
+        # rho_word). Below: FS3 on the 23-word cohort (2026-11-26): mean within-word spectral match, 3 seeds, real chip,
         # trained and refitted readout over the software network's (speck_chip_trained / speck / speck_float)
         # (FT1 until then: N 0.6292 / 0.6457 / 0.6461, G 0.6389 / 0.6683 / 0.6585)
         ("audio, monkey N\n(real chip, 44 words)", 0.6371 / 0.6607, 0.6532 / 0.6607, C_AUDIO, True),

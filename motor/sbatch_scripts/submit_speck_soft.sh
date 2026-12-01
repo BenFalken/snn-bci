@@ -1,5 +1,5 @@
 #!/bin/bash
-# EXPLORATORY (2026-11-26): the motor Speck SNN with soft reset and a membrane floor of -3 (speck_delay_soft), as the
+# FINAL (2026-11-26; adopted 2026-11-27): the motor Speck SNN with soft reset and a membrane floor of -3 (speck_delay_soft), as the
 # final audio and speech Speck SNNs, trained per session exactly as the final motor Speck SNN (speck_delay,
 # validation split VAL_FRAC=0.1), from sbatch_scripts/:
 #   bash submit_speck_soft.sh [subject ...]        default: indy loco jenkins_m1

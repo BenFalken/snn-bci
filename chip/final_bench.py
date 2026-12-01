@@ -209,7 +209,7 @@ def plan():
             'lstm': lambda: windowed(nn.LSTM(96, 1024, batch_first=True), nn.Linear(1024, 128), 17, 96),
             'lsnn': lambda: snn('audio_lsnn.yaml', 17)[0],              # each window from rest: 17 steps per output
             'speck_host': lambda: speck_host('audio_speck.yaml', 1, **audio_speck),
-            # 2026-11-23, the paper's audio decoders: real 4 ms spikes (audio/speck/runs_fine_timing.txt)
+            # 2026-11-23, the paper's audio decoders: real 4 ms spikes (audio/speck/rounds/runs_fine_timing.txt)
             'lsnn4': lambda: snn('audio_lsnn.yaml', 1, **fine_lsnn)[0],    # streaming, 10 model steps per output
             'speck_host4': lambda: speck_host('audio_speck.yaml', 1, **fine_speck),
         },

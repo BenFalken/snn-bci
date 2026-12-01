@@ -1,7 +1,7 @@
 #!/bin/bash
 # Builds $SNNBCI_WORKSPACE/speck_deploy_s3.zip: round 21's S3 speech network (V2+C's three networks on one chip, with
 # soft reset and a membrane floor of -3) on the Speck2f devkit, its readout refitted to the chip model's firing applied
-# live. Exploratory: nothing of the final results is touched. Run ON THE MAC:
+# live. FINAL (adopted 2026-11-26). Run ON THE MAC:
 #   bash chip/make_deploy_bundle_speech_s3.sh
 # On the Speck laptop (conda env "speck"), devkit plugged in:
 #   unzip speck_deploy_s3.zip && cd speck_deploy_s3 && bash run.sh check && bash run.sh quick && bash run.sh full
