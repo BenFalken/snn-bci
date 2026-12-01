@@ -24,6 +24,7 @@ squeue -u "$USER" -h -o "%.20i %.12j %.2t %.10M %R" 2>/dev/null | head -40
 echo
 echo "== audio round $RND: state, time used | last epoch | best r_valid (base run's best)"
 ended=0; declare -A NOTRUN=()
+DROP=${DROP:-'^WLXC_'}   # variants cancelled on purpose (2026-11-30: WLXC overfits, fails the band-r rule): never resubmit
 for m in Neil Gomez; do
   R=$SNNBCI_OSCAR_HOME/scratch/audio_intel_$m
   declare -A Q=()
@@ -40,7 +41,8 @@ for m in Neil Gomez; do
   for i in "${!RUNS[@]}"; do
     n=${RUNS[$i]}; d="$R/$n"; seed=${n##*_s}
     base=$([[ $n == WS* ]] && echo FS3 || { [[ $n == WLX* ]] && echo WLT || echo LS1; }); b=${BASE[${m}_${base}_${seed}]}
-    if [ -f "$d/done" ]; then state="done"
+    if [[ $n =~ $DROP ]] && [ ! -f "$d/done" ] && [ -z "${Q[$i]}" ]; then state="dropped (cancelled)"
+    elif [ -f "$d/done" ]; then state="done"
     elif [ -n "${Q[$i]}" ]; then state=$(echo "${Q[$i]}" | awk '{print tolower($1)", "$2}')
     elif [ -f "$d/best.pt" ]; then state="STOPPED (best.pt kept)"; ended=$((ended + 1))
     else state="NOT RUN"; NOTRUN[$m]+="${NOTRUN[$m]:+,}$i"; fi
