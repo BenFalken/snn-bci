@@ -1,0 +1,56 @@
+# LADDER (motor): written by ladder/make_ladder.py, do not edit by hand. One component removed per run from the final recipe (audio LSNN arm F20S).
+# name | config | data | --set overrides
+lsnn_full_indy_20160407_02 | motor_lsnn | $SNNBCI_OSCAR_MOTOR_DATA/snn_datasets/bmi/indy/mua/indy_20160407_02 | train.val_frac=0.1 train.select_on=valid train.seed=0
+lsnn_norec_indy_20160407_02 | motor_lsnn | $SNNBCI_OSCAR_MOTOR_DATA/snn_datasets/bmi/indy/mua/indy_20160407_02 | train.val_frac=0.1 train.select_on=valid train.seed=0 model.layers.recurrent=false
+lsnn_noadapt_indy_20160407_02 | motor_lsnn | $SNNBCI_OSCAR_MOTOR_DATA/snn_datasets/bmi/indy/mua/indy_20160407_02 | train.val_frac=0.1 train.select_on=valid train.seed=0 model.layers.adaptive_fraction=0.0
+lsnn_nosyn_indy_20160407_02 | motor_lsnn | $SNNBCI_OSCAR_MOTOR_DATA/snn_datasets/bmi/indy/mua/indy_20160407_02 | train.val_frac=0.1 train.select_on=valid train.seed=0 model.layers.tau_syn_ms=null
+lsnn_hard_indy_20160407_02 | motor_lsnn | $SNNBCI_OSCAR_MOTOR_DATA/snn_datasets/bmi/indy/mua/indy_20160407_02 | train.val_frac=0.1 train.select_on=valid train.seed=0 model.layers.reset=hard
+lsnn_lastread_indy_20160407_02 | motor_lsnn | $SNNBCI_OSCAR_MOTOR_DATA/snn_datasets/bmi/indy/mua/indy_20160407_02 | train.val_frac=0.1 train.select_on=valid train.seed=0 model.readout.read=last
+speck_full_indy_20160407_02 | motor_speck | $SNNBCI_OSCAR_MOTOR_DATA/snn_datasets/bmi/indy/mua/indy_20160407_02 | train.val_frac=0.1 train.select_on=valid train.seed=0 model.layers.reset=soft model.layers.min_vmem=-3
+speck_nodelay_indy_20160407_02 | motor_speck | $SNNBCI_OSCAR_MOTOR_DATA/snn_datasets/bmi/indy/mua/indy_20160407_02 | train.val_frac=0.1 train.select_on=valid train.seed=0 model.layers.reset=soft model.layers.min_vmem=-3 model.input.delays=[0]
+speck_hard_indy_20160407_02 | motor_speck | $SNNBCI_OSCAR_MOTOR_DATA/snn_datasets/bmi/indy/mua/indy_20160407_02 | train.val_frac=0.1 train.select_on=valid train.seed=0 model.layers.reset=hard model.layers.min_vmem=-1
+lsnn_full_indy_20160622_01 | motor_lsnn | $SNNBCI_OSCAR_MOTOR_DATA/snn_datasets/bmi/indy/mua/indy_20160622_01 | train.val_frac=0.1 train.select_on=valid train.seed=0
+lsnn_norec_indy_20160622_01 | motor_lsnn | $SNNBCI_OSCAR_MOTOR_DATA/snn_datasets/bmi/indy/mua/indy_20160622_01 | train.val_frac=0.1 train.select_on=valid train.seed=0 model.layers.recurrent=false
+lsnn_noadapt_indy_20160622_01 | motor_lsnn | $SNNBCI_OSCAR_MOTOR_DATA/snn_datasets/bmi/indy/mua/indy_20160622_01 | train.val_frac=0.1 train.select_on=valid train.seed=0 model.layers.adaptive_fraction=0.0
+lsnn_nosyn_indy_20160622_01 | motor_lsnn | $SNNBCI_OSCAR_MOTOR_DATA/snn_datasets/bmi/indy/mua/indy_20160622_01 | train.val_frac=0.1 train.select_on=valid train.seed=0 model.layers.tau_syn_ms=null
+lsnn_hard_indy_20160622_01 | motor_lsnn | $SNNBCI_OSCAR_MOTOR_DATA/snn_datasets/bmi/indy/mua/indy_20160622_01 | train.val_frac=0.1 train.select_on=valid train.seed=0 model.layers.reset=hard
+lsnn_lastread_indy_20160622_01 | motor_lsnn | $SNNBCI_OSCAR_MOTOR_DATA/snn_datasets/bmi/indy/mua/indy_20160622_01 | train.val_frac=0.1 train.select_on=valid train.seed=0 model.readout.read=last
+speck_full_indy_20160622_01 | motor_speck | $SNNBCI_OSCAR_MOTOR_DATA/snn_datasets/bmi/indy/mua/indy_20160622_01 | train.val_frac=0.1 train.select_on=valid train.seed=0 model.layers.reset=soft model.layers.min_vmem=-3
+speck_nodelay_indy_20160622_01 | motor_speck | $SNNBCI_OSCAR_MOTOR_DATA/snn_datasets/bmi/indy/mua/indy_20160622_01 | train.val_frac=0.1 train.select_on=valid train.seed=0 model.layers.reset=soft model.layers.min_vmem=-3 model.input.delays=[0]
+speck_hard_indy_20160622_01 | motor_speck | $SNNBCI_OSCAR_MOTOR_DATA/snn_datasets/bmi/indy/mua/indy_20160622_01 | train.val_frac=0.1 train.select_on=valid train.seed=0 model.layers.reset=hard model.layers.min_vmem=-1
+lsnn_full_indy_20160630_01 | motor_lsnn | $SNNBCI_OSCAR_MOTOR_DATA/snn_datasets/bmi/indy/mua/indy_20160630_01 | train.val_frac=0.1 train.select_on=valid train.seed=0
+lsnn_norec_indy_20160630_01 | motor_lsnn | $SNNBCI_OSCAR_MOTOR_DATA/snn_datasets/bmi/indy/mua/indy_20160630_01 | train.val_frac=0.1 train.select_on=valid train.seed=0 model.layers.recurrent=false
+lsnn_noadapt_indy_20160630_01 | motor_lsnn | $SNNBCI_OSCAR_MOTOR_DATA/snn_datasets/bmi/indy/mua/indy_20160630_01 | train.val_frac=0.1 train.select_on=valid train.seed=0 model.layers.adaptive_fraction=0.0
+lsnn_nosyn_indy_20160630_01 | motor_lsnn | $SNNBCI_OSCAR_MOTOR_DATA/snn_datasets/bmi/indy/mua/indy_20160630_01 | train.val_frac=0.1 train.select_on=valid train.seed=0 model.layers.tau_syn_ms=null
+lsnn_hard_indy_20160630_01 | motor_lsnn | $SNNBCI_OSCAR_MOTOR_DATA/snn_datasets/bmi/indy/mua/indy_20160630_01 | train.val_frac=0.1 train.select_on=valid train.seed=0 model.layers.reset=hard
+lsnn_lastread_indy_20160630_01 | motor_lsnn | $SNNBCI_OSCAR_MOTOR_DATA/snn_datasets/bmi/indy/mua/indy_20160630_01 | train.val_frac=0.1 train.select_on=valid train.seed=0 model.readout.read=last
+speck_full_indy_20160630_01 | motor_speck | $SNNBCI_OSCAR_MOTOR_DATA/snn_datasets/bmi/indy/mua/indy_20160630_01 | train.val_frac=0.1 train.select_on=valid train.seed=0 model.layers.reset=soft model.layers.min_vmem=-3
+speck_nodelay_indy_20160630_01 | motor_speck | $SNNBCI_OSCAR_MOTOR_DATA/snn_datasets/bmi/indy/mua/indy_20160630_01 | train.val_frac=0.1 train.select_on=valid train.seed=0 model.layers.reset=soft model.layers.min_vmem=-3 model.input.delays=[0]
+speck_hard_indy_20160630_01 | motor_speck | $SNNBCI_OSCAR_MOTOR_DATA/snn_datasets/bmi/indy/mua/indy_20160630_01 | train.val_frac=0.1 train.select_on=valid train.seed=0 model.layers.reset=hard model.layers.min_vmem=-1
+lsnn_full_indy_20161006_02 | motor_lsnn | $SNNBCI_OSCAR_MOTOR_DATA/snn_datasets/bmi/indy/mua/indy_20161006_02 | train.val_frac=0.1 train.select_on=valid train.seed=0
+lsnn_norec_indy_20161006_02 | motor_lsnn | $SNNBCI_OSCAR_MOTOR_DATA/snn_datasets/bmi/indy/mua/indy_20161006_02 | train.val_frac=0.1 train.select_on=valid train.seed=0 model.layers.recurrent=false
+lsnn_noadapt_indy_20161006_02 | motor_lsnn | $SNNBCI_OSCAR_MOTOR_DATA/snn_datasets/bmi/indy/mua/indy_20161006_02 | train.val_frac=0.1 train.select_on=valid train.seed=0 model.layers.adaptive_fraction=0.0
+lsnn_nosyn_indy_20161006_02 | motor_lsnn | $SNNBCI_OSCAR_MOTOR_DATA/snn_datasets/bmi/indy/mua/indy_20161006_02 | train.val_frac=0.1 train.select_on=valid train.seed=0 model.layers.tau_syn_ms=null
+lsnn_hard_indy_20161006_02 | motor_lsnn | $SNNBCI_OSCAR_MOTOR_DATA/snn_datasets/bmi/indy/mua/indy_20161006_02 | train.val_frac=0.1 train.select_on=valid train.seed=0 model.layers.reset=hard
+lsnn_lastread_indy_20161006_02 | motor_lsnn | $SNNBCI_OSCAR_MOTOR_DATA/snn_datasets/bmi/indy/mua/indy_20161006_02 | train.val_frac=0.1 train.select_on=valid train.seed=0 model.readout.read=last
+speck_full_indy_20161006_02 | motor_speck | $SNNBCI_OSCAR_MOTOR_DATA/snn_datasets/bmi/indy/mua/indy_20161006_02 | train.val_frac=0.1 train.select_on=valid train.seed=0 model.layers.reset=soft model.layers.min_vmem=-3
+speck_nodelay_indy_20161006_02 | motor_speck | $SNNBCI_OSCAR_MOTOR_DATA/snn_datasets/bmi/indy/mua/indy_20161006_02 | train.val_frac=0.1 train.select_on=valid train.seed=0 model.layers.reset=soft model.layers.min_vmem=-3 model.input.delays=[0]
+speck_hard_indy_20161006_02 | motor_speck | $SNNBCI_OSCAR_MOTOR_DATA/snn_datasets/bmi/indy/mua/indy_20161006_02 | train.val_frac=0.1 train.select_on=valid train.seed=0 model.layers.reset=hard model.layers.min_vmem=-1
+lsnn_full_indy_20170124_01 | motor_lsnn | $SNNBCI_OSCAR_MOTOR_DATA/snn_datasets/bmi/indy/mua/indy_20170124_01 | train.val_frac=0.1 train.select_on=valid train.seed=0
+lsnn_norec_indy_20170124_01 | motor_lsnn | $SNNBCI_OSCAR_MOTOR_DATA/snn_datasets/bmi/indy/mua/indy_20170124_01 | train.val_frac=0.1 train.select_on=valid train.seed=0 model.layers.recurrent=false
+lsnn_noadapt_indy_20170124_01 | motor_lsnn | $SNNBCI_OSCAR_MOTOR_DATA/snn_datasets/bmi/indy/mua/indy_20170124_01 | train.val_frac=0.1 train.select_on=valid train.seed=0 model.layers.adaptive_fraction=0.0
+lsnn_nosyn_indy_20170124_01 | motor_lsnn | $SNNBCI_OSCAR_MOTOR_DATA/snn_datasets/bmi/indy/mua/indy_20170124_01 | train.val_frac=0.1 train.select_on=valid train.seed=0 model.layers.tau_syn_ms=null
+lsnn_hard_indy_20170124_01 | motor_lsnn | $SNNBCI_OSCAR_MOTOR_DATA/snn_datasets/bmi/indy/mua/indy_20170124_01 | train.val_frac=0.1 train.select_on=valid train.seed=0 model.layers.reset=hard
+lsnn_lastread_indy_20170124_01 | motor_lsnn | $SNNBCI_OSCAR_MOTOR_DATA/snn_datasets/bmi/indy/mua/indy_20170124_01 | train.val_frac=0.1 train.select_on=valid train.seed=0 model.readout.read=last
+speck_full_indy_20170124_01 | motor_speck | $SNNBCI_OSCAR_MOTOR_DATA/snn_datasets/bmi/indy/mua/indy_20170124_01 | train.val_frac=0.1 train.select_on=valid train.seed=0 model.layers.reset=soft model.layers.min_vmem=-3
+speck_nodelay_indy_20170124_01 | motor_speck | $SNNBCI_OSCAR_MOTOR_DATA/snn_datasets/bmi/indy/mua/indy_20170124_01 | train.val_frac=0.1 train.select_on=valid train.seed=0 model.layers.reset=soft model.layers.min_vmem=-3 model.input.delays=[0]
+speck_hard_indy_20170124_01 | motor_speck | $SNNBCI_OSCAR_MOTOR_DATA/snn_datasets/bmi/indy/mua/indy_20170124_01 | train.val_frac=0.1 train.select_on=valid train.seed=0 model.layers.reset=hard model.layers.min_vmem=-1
+lsnn_full_indy_20170131_02 | motor_lsnn | $SNNBCI_OSCAR_MOTOR_DATA/snn_datasets/bmi/indy/mua/indy_20170131_02 | train.val_frac=0.1 train.select_on=valid train.seed=0
+lsnn_norec_indy_20170131_02 | motor_lsnn | $SNNBCI_OSCAR_MOTOR_DATA/snn_datasets/bmi/indy/mua/indy_20170131_02 | train.val_frac=0.1 train.select_on=valid train.seed=0 model.layers.recurrent=false
+lsnn_noadapt_indy_20170131_02 | motor_lsnn | $SNNBCI_OSCAR_MOTOR_DATA/snn_datasets/bmi/indy/mua/indy_20170131_02 | train.val_frac=0.1 train.select_on=valid train.seed=0 model.layers.adaptive_fraction=0.0
+lsnn_nosyn_indy_20170131_02 | motor_lsnn | $SNNBCI_OSCAR_MOTOR_DATA/snn_datasets/bmi/indy/mua/indy_20170131_02 | train.val_frac=0.1 train.select_on=valid train.seed=0 model.layers.tau_syn_ms=null
+lsnn_hard_indy_20170131_02 | motor_lsnn | $SNNBCI_OSCAR_MOTOR_DATA/snn_datasets/bmi/indy/mua/indy_20170131_02 | train.val_frac=0.1 train.select_on=valid train.seed=0 model.layers.reset=hard
+lsnn_lastread_indy_20170131_02 | motor_lsnn | $SNNBCI_OSCAR_MOTOR_DATA/snn_datasets/bmi/indy/mua/indy_20170131_02 | train.val_frac=0.1 train.select_on=valid train.seed=0 model.readout.read=last
+speck_full_indy_20170131_02 | motor_speck | $SNNBCI_OSCAR_MOTOR_DATA/snn_datasets/bmi/indy/mua/indy_20170131_02 | train.val_frac=0.1 train.select_on=valid train.seed=0 model.layers.reset=soft model.layers.min_vmem=-3
+speck_nodelay_indy_20170131_02 | motor_speck | $SNNBCI_OSCAR_MOTOR_DATA/snn_datasets/bmi/indy/mua/indy_20170131_02 | train.val_frac=0.1 train.select_on=valid train.seed=0 model.layers.reset=soft model.layers.min_vmem=-3 model.input.delays=[0]
+speck_hard_indy_20170131_02 | motor_speck | $SNNBCI_OSCAR_MOTOR_DATA/snn_datasets/bmi/indy/mua/indy_20170131_02 | train.val_frac=0.1 train.select_on=valid train.seed=0 model.layers.reset=hard model.layers.min_vmem=-1

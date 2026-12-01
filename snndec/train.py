@@ -21,8 +21,9 @@ Config:
       spike_rate:  weight, targets (one or per layer), form: layer_relu (sum over layers of max(0, rate - target),
                    motor and speech) | total_sq (max(0, rate - target)^2 of all layers together, audio);
                    per: step (rate per model step) | output (per output frame, speech)
-      select_on:   the split scored each epoch for the best model (motor: test, as spike_bmi; speech: test;
-                   audio: valid)
+      select_on:   the split scored each epoch for the best model (motor: test, as spike_bmi, or valid with
+                   val_frac; speech: test; audio: valid)
+      val_frac:    motor: hold out the chronologically last share of each session's training trials as 'valid'
 The best model (lowest loss on select_on) is saved as a unified checkpoint (convert.save).
 """
 
@@ -143,6 +144,13 @@ class Experiment:
             dirs = args.data if isinstance(args.data, list) else [args.data]
             self.scale = data.velocity_scaler(dirs[0], args.scalers)
             self.splits = {s: [t for d in dirs for t in data.motor_split(d, s, args.scalers)] for s in ('train', 'test')}
+            if self.T.get('val_frac'):          # the chronologically last share of each session's training trials
+                tr, va = [], []
+                for d in dirs:
+                    t = data.motor_split(d, 'train', args.scalers)
+                    k = max(1, int(round(self.T['val_frac'] * len(t))))
+                    tr, va = tr + t[:-k], va + t[-k:]
+                self.splits['train'], self.splits['valid'] = tr, va
         elif e == 'speech':
             args.data = args.data[0] if isinstance(args.data, list) else args.data
             self.sessions = cfg['data']['sessions']
