@@ -95,12 +95,17 @@ def core_box(ax, x, y, w, h):
     box(ax, x, y, w, h, "white", ec=LSNN, lw=0.7, r=1.8, z=2)
     heads = ["recurrent layers", "90:10 adaptive to fixed", "adaptive threshold", "synaptic filters"]
     pw = (w - 6) / 4
+    gh = h - 7.2
+    # each drawing's width (mm), then equal gaps between them across the box
+    widths = [31.0, gh + 3.4 + 6.5, pw * 0.62 + 1.0 + 9.5, pw * 0.62]
+    gap = (w - 6 - sum(widths)) / (len(widths) - 1)
+    lefts = [x + 3 + sum(widths[:k]) + k * gap for k in range(len(widths))]
     for k, head in enumerate(heads):
-        px = x + 3 + k * pw
+        px = lefts[k]
         txt(ax, px, y + 1.8, head, size=5.6, weight="bold", color=LSNN_D)
         gx, gy, gh = px + 0.5, y + 5.6, h - 7.2
         if k == 0:
-            di.recurrence_steps(ax, gx, gy, pw - 2.0, gh)
+            di.recurrence_steps(ax, gx, gy, widths[0] + 2.0, gh)   # its columns end 3 mm inside
         elif k == 1:
             di.alif_grid(ax, gx, gy, gh, gh)
             ax.add_patch(plt.Circle((gx + gh + 2.2, gy + 2.0), 0.6, fc=LSNN, ec=LSNN, lw=0.5, zorder=8))
