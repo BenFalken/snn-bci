@@ -1,0 +1,7 @@
+# FINAL (2026-12-01): audio Speck SNN on the 20-word cohort ALLWORDS_VOCAB20_DAYNORM, exactly FS3 (soft reset, membrane
+# floor -3, delays [0,4,6,7,8,9,10,12,16] x 48 channels, frame-to-frame loss weight 1). Round Y found nothing better.
+# Trained and calibrated on the Mac by audio/speck/final20_speck.sh.
+# name | config | --set overrides
+F20_FS3_s1337 | audio_speck | model.input.n_delays=0 model.input.delays=[0,4,6,7,8,9,10,12,16] model.readout.stages=1 train.deriv_weight=1.0 data.features=features_4ms_counts.npy model.input.encoding=fine model.layers.reset=soft model.layers.min_vmem=-3 train.seed=1337
+F20_FS3_s11 | audio_speck | model.input.n_delays=0 model.input.delays=[0,4,6,7,8,9,10,12,16] model.readout.stages=1 train.deriv_weight=1.0 data.features=features_4ms_counts.npy model.input.encoding=fine model.layers.reset=soft model.layers.min_vmem=-3 train.seed=11
+F20_FS3_s99 | audio_speck | model.input.n_delays=0 model.input.delays=[0,4,6,7,8,9,10,12,16] model.readout.stages=1 train.deriv_weight=1.0 data.features=features_4ms_counts.npy model.input.encoding=fine model.layers.reset=soft model.layers.min_vmem=-3 train.seed=99
