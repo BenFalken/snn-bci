@@ -11,6 +11,7 @@ INK, MUTED = style.INK, style.MUTED
 FAINT = "#9a9ea8"
 LSNN = style.COLOR["lsnn"]
 LSNN_L = "#f6c9ab"
+LSNN_D = "#b84a00"
 PLAIN = "#8a8f9c"
 HOST = "#2a7f62"
 
@@ -320,29 +321,38 @@ def trace_readout(ax, x, y, w, h, stages=1, color=LSNN, n=3, seed=4):
     return x + w
 
 
-def recurrence_steps(ax, x, y, w, h, color=LSNN, n=9, steps=("t − 1", "t", "t + 1"), seed=3):
-    """One recurrent layer unrolled over three steps, one row of neurons per step (top to bottom): every step takes
-    its input (thin grey arrows, left), and the neurons that spiked (filled) feed their output into the layer at the
-    next step (thin orange arrows)."""
+def recurrence_steps(ax, x, y, w, h, color=LSNN, n=8, steps=("t − 1", "t", "t + 1"), seed=3):
+    """One recurrent layer unrolled over three steps, time running left to right: each step is a column of neurons
+    (filled = spiked) that takes that step's input (thin grey arrow, below). One example neuron per step shows the
+    recurrence: its spike reaches every neuron of the layer at the next step (curved orange lines)."""
+    from matplotlib.path import Path
     rng = np.random.default_rng(seed)
     k = len(steps)
-    rows = [y + 1.2 + i * (h - 2.4) / (k - 1) for i in range(k)]
-    x0, x1 = x + 6.2, x + w - 4.6
-    xs = [x0 + j * (x1 - x0) / (n - 1) for j in range(n)]
-    r = min(0.62, (x1 - x0) / (n - 1) * 0.36)
+    top, bot = y + 1.6, y + h - 3.0                       # column extent (y grows downward)
+    ys = [top + j * (bot - top) / (n - 1) for j in range(n)]
+    r = min(0.5, (bot - top) / (n - 1) * 0.40)
+    x0, x1 = x + 3.0, x + w - 3.0
+    xs = [x0 + i * (x1 - x0) / (k - 1) for i in range(k)]
     fired = [set(rng.choice(n, 3, replace=False).tolist()) for _ in steps]
-    for i, yy in enumerate(rows):
-        arr(ax, (x + 0.4, yy), (x0 - r - 0.35, yy), color=FAINT, lw=0.45, head=1.3)         # this step's input
-        for j, xx in enumerate(xs):
-            ax.add_patch(Circle((xx, yy), r, fc=color if j in fired[i] else "white", ec=color, lw=0.55, zorder=8))
-        t(ax, x1 + 1.3, yy, steps[i], size=4.4, color=INK, va="center")
-        if i + 1 < k:                                    # the spikes of this step -> the layer at the next step
-            for j in sorted(fired[i]):
-                for jj in (j - 1, j + 1, (j + 4) % n):
-                    if 0 <= jj < n:
-                        arr(ax, (xs[j], yy + r + 0.1), (xs[jj], rows[i + 1] - r - 0.25), color=color, lw=0.35,
-                            head=1.0)
-    t(ax, x + 0.4, rows[0] - 1.0, "input", size=4.2, color=MUTED, va="bottom")
+    src = [2, 5]                                          # the example neuron of each step that feeds the next one
+    for i in range(k - 1):
+        fired[i].add(src[i])
+    for i, xx in enumerate(xs):
+        for j, yy in enumerate(ys):
+            ex = i < k - 1 and j == src[i]
+            ax.add_patch(Circle((xx, yy), r, fc=color if j in fired[i] else "white",
+                                ec=LSNN_D if ex else color, lw=0.9 if ex else 0.5, zorder=8))
+        t(ax, xx, top - r - 0.5, steps[i], size=4.4, color=INK, ha="center", va="bottom")
+        arr(ax, (xx, y + h - 0.2), (xx, bot + r + 0.25), color=FAINT, lw=0.45, head=1.2)   # this step's input
+        if i + 1 < k:                                     # example neuron -> every neuron of the next step
+            xa, ya, xb = xx + r, ys[src[i]], xs[i + 1] - r - 0.15
+            d = (xb - xa) * 0.5
+            for yb in ys:
+                path = Path([(xa, ya), (xa + d, ya), (xb - d, yb), (xb, yb)],
+                            [Path.MOVETO, Path.CURVE4, Path.CURVE4, Path.CURVE4])
+                ax.add_patch(FancyArrowPatch(path=path, arrowstyle="-|>,head_length=0.4,head_width=0.22",
+                                             color=color, lw=0.35, alpha=0.85, zorder=7))
+    t(ax, xs[0] - 0.9, y + h - 0.9, "input", size=4.2, color=MUTED, ha="right", va="center")
 
 
 def recurrence_snapshots(ax, x, y, w, h, color=LSNN, n=4):
