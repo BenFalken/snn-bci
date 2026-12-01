@@ -6,7 +6,8 @@
 #   outputs      $SNNBCI_WORKSPACE/final_results/audio_intel/<M>_<run>/   (read by figures/collect_audio_intelligibility.py)
 # Nothing of LS1, FS3 or the final results is touched. FETCH=0 skips the copy. PARTIAL=1 also scores runs that have a
 # best.pt but no 'done' marker (Slurm's 24 h limit cut training short; best.pt is the best validation epoch so far):
-# each such run gets a 'partial' file in its output folder.
+# each such run gets a 'partial' file in its output folder, and is scored again once it has finished.
+# FETCH_ONLY=1 only copies the networks (run that part in your own Terminal for Duo; then FETCH=0 to score).
 source "$(cd "$(dirname "$0")" && pwd)/../../snnbci_env.sh"
 set -o pipefail
 SD=$(cd "$(dirname "$0")/../.." && pwd); cd "$SD"
@@ -17,8 +18,11 @@ for m in ${MONKEYS:-Neil Gomez}; do
   [ "${FETCH:-1}" = 1 ] && rsync -av --include='*/' --include='best.pt' --include='train.log' --include='done' --exclude='*' \
       "$REMOTE:$SNNBCI_OSCAR_HOME/scratch/audio_intel_$m/" "$SNNBCI_SNN_RUNS/audio_intel_$m/"
 done
+[ "${FETCH_ONLY:-0}" = 1 ] && { echo "fetched; score with FETCH=0 PARTIAL=1 RUNS_LIST=$LIST bash $0"; exit 0; }
 export OMP_NUM_THREADS=3
 usable() {   # $1 run folder, $2 output folder
+  # scored while still training, finished since: drop the stale scores so the final checkpoint is scored
+  [ -f "$2/partial" ] && [ -f "$1/done" ] && { rm -rf "$2/partial" "$2/eval.txt" "$2/preds" "$2/sweep.json" "$2/refit"; echo "[rescore] $1"; }
   [ -f "$1/done" ] && return 0
   [ "${PARTIAL:-0}" = 1 ] && [ -f "$1/best.pt" ] && { touch "$2/partial"; echo "[partial] $1"; return 0; }
   return 1
