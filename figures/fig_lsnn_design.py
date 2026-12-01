@@ -100,7 +100,7 @@ def core_box(ax, x, y, w, h):
         txt(ax, px, y + 1.8, head, size=5.6, weight="bold", color=LSNN_D)
         gx, gy, gh = px + 0.5, y + 5.6, h - 7.2
         if k == 0:
-            di.recurrence_snapshots(ax, gx, gy, pw - 8.0, gh)
+            di.recurrence_steps(ax, gx, gy, pw - 2.0, gh)
         elif k == 1:
             di.alif_grid(ax, gx, gy, gh, gh)
             ax.add_patch(plt.Circle((gx + gh + 2.2, gy + 2.0), 0.6, fc=LSNN, ec=LSNN, lw=0.5, zorder=8))

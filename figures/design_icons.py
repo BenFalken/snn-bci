@@ -320,6 +320,31 @@ def trace_readout(ax, x, y, w, h, stages=1, color=LSNN, n=3, seed=4):
     return x + w
 
 
+def recurrence_steps(ax, x, y, w, h, color=LSNN, n=9, steps=("t − 1", "t", "t + 1"), seed=3):
+    """One recurrent layer unrolled over three steps, one row of neurons per step (top to bottom): every step takes
+    its input (thin grey arrows, left), and the neurons that spiked (filled) feed their output into the layer at the
+    next step (thin orange arrows)."""
+    rng = np.random.default_rng(seed)
+    k = len(steps)
+    rows = [y + 1.2 + i * (h - 2.4) / (k - 1) for i in range(k)]
+    x0, x1 = x + 6.2, x + w - 4.6
+    xs = [x0 + j * (x1 - x0) / (n - 1) for j in range(n)]
+    r = min(0.62, (x1 - x0) / (n - 1) * 0.36)
+    fired = [set(rng.choice(n, 3, replace=False).tolist()) for _ in steps]
+    for i, yy in enumerate(rows):
+        arr(ax, (x + 0.4, yy), (x0 - r - 0.35, yy), color=FAINT, lw=0.45, head=1.3)         # this step's input
+        for j, xx in enumerate(xs):
+            ax.add_patch(Circle((xx, yy), r, fc=color if j in fired[i] else "white", ec=color, lw=0.55, zorder=8))
+        t(ax, x1 + 1.3, yy, steps[i], size=4.4, color=INK, va="center")
+        if i + 1 < k:                                    # the spikes of this step -> the layer at the next step
+            for j in sorted(fired[i]):
+                for jj in (j - 1, j + 1, (j + 4) % n):
+                    if 0 <= jj < n:
+                        arr(ax, (xs[j], yy + r + 0.1), (xs[jj], rows[i + 1] - r - 0.25), color=color, lw=0.35,
+                            head=1.0)
+    t(ax, x + 0.4, rows[0] - 1.0, "input", size=4.2, color=MUTED, va="bottom")
+
+
 def recurrence_snapshots(ax, x, y, w, h, color=LSNN, n=4):
     """One recurrent layer at two steps: the neurons that spiked at t - 1 (filled) send their spikes to every neuron of
     the same layer at t (orange fan), which also receives that step's input (grey)."""
