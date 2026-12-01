@@ -24,7 +24,7 @@ squeue -u "$USER" -h -o "%.20i %.12j %.2t %.10M %R" 2>/dev/null | head -40
 echo
 echo "== audio round $RND: state, time used | last epoch | best r_valid (base run's best)"
 ended=0; declare -A NOTRUN=()
-DROP=${DROP:-'^WLXC_'}   # variants cancelled on purpose (2026-11-30: WLXC overfits, fails the band-r rule): never resubmit
+DROP=${DROP:-'^WLX[CW]_'}   # cancelled on purpose (2026-11-30: WLXC overfits; WLXW, width, dropped for lighter regularization): never resubmit
 for m in Neil Gomez; do
   R=$SNNBCI_OSCAR_HOME/scratch/audio_intel_$m
   declare -A Q=()
