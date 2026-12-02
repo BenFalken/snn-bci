@@ -111,14 +111,15 @@ def raster(ax, x, y, w, h, frac, seed, color=SPECK, nx=34, ny=6):
 T0, T1 = -1.25, 0.38
 
 
-def tline(ax, x, y, w, taps, shade=None, traces=None, ahead=None, color=SPECK):
+def tline(ax, x, y, w, taps, shade=None, traces=None, ahead=None, color=SPECK, skip=()):
     """One time axis for all tasks (s, relative to the output): delay taps (dots), host traces (fading bar), the
     task's own window (shaded)."""
     f = lambda t: x + w * (t - T0) / (T1 - T0)
     ax.plot([f(T0), f(T1)], [y, y], color=FAINT, lw=0.6, zorder=3)
     for t, s in ((-1.2, "−1.2 s"), (-0.8, "−0.8"), (-0.4, "−0.4"), (0.0, "0")):
         ax.plot([f(t)] * 2, [y, y + 0.7], color=FAINT, lw=0.5, zorder=3)
-        txt(ax, f(t), y + 1.0, s, size=4.8, color=MUTED, ha="center")
+        if t not in skip:
+            txt(ax, f(t), y + 1.0, s, size=4.8, color=MUTED, ha="center")
     ax.plot([f(0)] * 2, [y - 3.2, y + 0.7], color=INK, lw=0.7, zorder=4)
     if shade:
         a, b, lab = shade
@@ -136,6 +137,54 @@ def tline(ax, x, y, w, taps, shade=None, traces=None, ahead=None, color=SPECK):
         txt(ax, f(-traces), y - 2.6, "host traces", size=4.8, color=HOST, ha="left", va="bottom")
     for t in taps:
         ax.add_patch(Circle((f(t), y), 0.62, fc=color, ec="white", lw=0.4, zorder=6))
+
+
+def input_axes(ax, x, y0, s, i):
+    """The input as a panel with axes: lines (y, rotated label) against time (x, one step bracketed). Speech shows two
+    days, each with its learned gain above it, and the time axis broken between them."""
+    gx0, gx1 = x + 5.0, x + CW - 2.5
+    top, ht = y0 + 2.2, 6.0
+    days = s.get("days")
+    blocks = [(gx0, gx1)] if not days else [(gx0, (gx0 + gx1) / 2 - 0.7), ((gx0 + gx1) / 2 + 0.7, gx1)]
+    for k, (a, b) in enumerate(blocks):
+        raster(ax, a, top, b - a, ht, s["frac"], seed=10 + i + 7 * k, nx=int(round(34 * (b - a) / 28.0)))
+        if days:
+            txt(ax, (a + b) / 2, top - 0.35, rf"day {k + 1} · gain $\mathregular{{g_{k + 1}}}$", size=4.7,
+                color=SPECK_D, ha="center", va="bottom")
+    ya = top + ht + 0.6
+    for a, b in blocks:
+        ax.plot([a, b], [ya, ya], color=FAINT, lw=0.5, zorder=4)
+    if days:
+        b2 = blocks[1]
+        txt(ax, (b2[0] + b2[1]) / 2, ya + 0.25, "event where z ≥ 0.5", size=4.6, color=INK, ha="center", va="top")
+        m = (gx0 + gx1) / 2
+        for dx in (-0.45, 0.25):
+            ax.plot([m + dx, m + dx + 0.4], [ya + 0.5, ya - 0.5], color=FAINT, lw=0.5, zorder=4)
+    di.arr(ax, (gx1 - 0.1, ya), (gx1 + 1.4, ya), color=FAINT, lw=0.5, head=1.2)
+    a, b = blocks[0]
+    cw = (b - a) / int(round(34 * (b - a) / 28.0))
+    ax.plot([gx0, gx0, gx0 + cw, gx0 + cw], [ya + 0.3, ya + 0.75, ya + 0.75, ya + 0.3], color=INK, lw=0.5, zorder=5)
+    txt(ax, gx0 + cw + 0.6, ya + 0.25, s["step"], size=4.6, color=INK, va="top")
+    txt(ax, gx1 + 1.4, ya + 0.25, "time", size=4.6, color=MUTED, ha="right", va="top")
+    ax.plot([gx0 - 0.6] * 2, [top, top + ht], color=FAINT, lw=0.5, zorder=4)
+    ax.text(gx0 - 1.2, top + ht / 2, s["ylab"], fontsize=4.6, color=INK, rotation=90, ha="right", va="center",
+            zorder=6)
+
+
+def delay_pointers(ax, x, y, w, pts):
+    """Thin leaders from the first and last delays (dots on the time axis) down to short labels under the ticks."""
+    f = lambda t: x + w * (t - T0) / (T1 - T0)
+    for t, lab, ha in pts:
+        xt = f(t)
+        ax.plot([xt, xt], [y + 0.75, y + 3.9], color=SPECK_D, lw=0.4, zorder=5)
+        txt(ax, xt, y + 4.1, lab, size=4.6, color=SPECK_D, ha=ha, va="top")
+
+
+def jots(ax, items, y):
+    """Short notes, each after a small grey dot, side by side under the part of the drawing they describe."""
+    for xx, s_ in items:
+        ax.add_patch(Circle((xx + 0.5, y), 0.45, fc="#c9cdd6", ec="none", zorder=6))
+        txt(ax, xx + 1.4, y, s_, size=5.2, va="center")
 
 
 def topology(ax, x, y, w, h, nets, n_in, read="last"):
@@ -193,7 +242,7 @@ def core_map(ax, x, y, placement, s=4.4, g=0.7):
         ax.text(cx + s / 2, cy + 0.25, f"{CORE_KB[c]}K", fontsize=3.2,
                 color="white" if c in placement and placement[c][1] > 0.85 else MUTED, ha="center", va="top",
                 zorder=6)
-    ax.text(x + (3 * s + 2 * g) / 2, y + 3 * s + 2 * g + 1.4, "Speck2f, 9 cores", fontsize=4.5, color=CHIP,
+    ax.text(x + (3 * s + 2 * g) / 2, y + 3 * s + 2 * g + 1.4, "Speck2f cores", fontsize=4.5, color=CHIP,
             ha="center", va="top", zorder=6)
 
 
@@ -249,35 +298,35 @@ LSNN_CARDS = [
 C1, C2, C3 = SPECK, SPECK_B, SPECK_C
 SPECK_COLS = [
     dict(btitle="96 channels × 4 delays = 384", bars=[(96, 4, C1, "")],
-         frac=0.062, etxt="threshold crossings\nas recorded, every 4 ms",
+         frac=0.062, ylab="96 channels", step="4 ms step",
          taps=[0, -0.04, -0.10, -0.20], shade=(-0.20, -0.12, "M1 lead"), traces=None, ahead=None,
-         mtxt="delays at 0, 40, 100 and 200 ms",
+         ptrs=[(-0.20, "200 ms", "center")], skip=(),
          nets=[([128, 256, 256, 36], C1)], n_in=[384],
          cores={5: ("L1", use(384, 128, 5), C1), 3: ("L2", use(128, 256, 3), C1), 6: ("L3", use(256, 256, 6), C1),
                 0: ("out", use(256, 36, 0), C1)},
          ctxt="four layers on four cores; the last holds\n36 output neurons, 18 per axis",
-         rtxt="36 output neurons → a population\nvector per axis",
+         rj=[(0.0, "36 output neurons"), (0.5, "a population vector per axis")],
          cal="× 0.5 to 1", cal2="Jenkins × 1 to 1.5", cal3="readout refit:\nJenkins", extra=(3, "one network per session")),
     dict(btitle="48 channels × 9 delays = 432", bars=[(48, 9, C1, "")],
-         frac=0.10, etxt="threshold crossings\nas recorded, every 4 ms",
+         frac=0.10, ylab="96 channels", step="4 ms step",
          taps=[0.32, 0.16, 0.08, 0.04, 0, -0.04, -0.08, -0.16, -0.32], shade=None, traces=None, ahead=0.32,
-         mtxt="nine delays across ±320 ms,\ndensest near the output frame",
+         ptrs=[(-0.32, "−320 ms", "left"), (0.32, "+320 ms", "right")], skip=(),
          nets=[([128, 256, 256], C1)], n_in=[432],
          cores={5: ("L1", use(432, 128, 5), C1), 3: ("L2", use(128, 256, 3), C1), 6: ("L3", use(256, 256, 6), C1)},
          ctxt="three layers on three cores; the graded\noutput is decoded on the host",
-         rtxt="last layer smoothed → 128 bands",
+         rj=[(0.0, "last layer, smoothed"), (0.40, "128 mel bands")],
          cal="× 1.5", cal2="", cal3="readout refit", extra=(3, "no per-day normalization")),
     dict(btitle="256 features × 4 delays as two\nnetworks, + the top 64 × 4",
          bars=[(128, 4, C1, "A: top 128"), (128, 4, C2, "B: other 128"), (64, 4, C3, "C: top 64")],
-         frac=0.26, etxt="a gain per feature and day;\nan event where z ≥ 0.5",
+         frac=0.26, ylab="256 features", step="20 ms step", days=True,
          taps=[0, -0.08, -0.26, -0.30, -0.50, -0.60, -1.20], shade=None, traces=1.2, ahead=None,
-         mtxt="delays to 0.5 s (C: to 1.2 s);\nhost traces to 1.2 s",
+         ptrs=[(-0.50, "A, B: 0.5 s", "center"), (-1.20, "C: 1.2 s", "left")], skip=(-1.2,),
          nets=[([128, 256, 64], C1), ([128, 256, 64], C2), ([64, 256, 64], C3)], n_in=[512, 512, 256],
          cores={5: ("A1", use(512, 128, 5), C1), 3: ("A2", use(128, 256, 3), C1), 0: ("A3", use(256, 64, 0), C1),
                 6: ("B1", use(512, 128, 6), C2), 4: ("B2", use(128, 256, 4), C2), 1: ("B3", use(256, 64, 1), C2),
                 2: ("C1", use(256, 64, 2), C3), 7: ("C2", use(64, 256, 7), C3), 8: ("C3", use(256, 64, 8), C3)},
          ctxt="three networks side by side, meeting only\nin the host readout; all nine cores", read="all",
-         rtxt="every layer’s traces → 41 classes",
+         rj=[(0.0, "every layer’s traces"), (0.40, "41 phoneme classes")],
          cal="× 1.5", cal2="", cal3="readout refit", extra=(3, "a learned gain per channel and day")),
 ]
 
@@ -331,7 +380,7 @@ def main():
 
     sy = 1.0
     rows, y = {}, sy + 9.0
-    for k, h in (("enc", 8.0), ("bud", 10.0), ("mem", 12.0), ("chip", 21.5), ("read", 13.0)):
+    for k, h in (("enc", 12.0), ("bud", 10.0), ("mem", 11.0), ("chip", 21.5), ("read", 13.0)):
         rows[k] = (y, h)
         y += h + 1.6
     sh = y + 0.4 - sy
@@ -350,8 +399,7 @@ def main():
             ax.plot([x + 2.0, x + CW - 2.0], [rows[k][0] - 1.0] * 2, color="#eceef2", lw=0.5, zorder=2)
         # input: the events, and what is done to them first
         y0 = rows["enc"][0]
-        raster(ax, x + 2.0, y0 + 0.3, 20.0, 6.0, s["frac"], seed=10 + i)
-        txt(ax, x + 24.0, y0 + 0.3, s["etxt"], size=5.5)
+        input_axes(ax, x, y0, s, i)
         # budget
         y0 = rows["bud"][0]
         txt(ax, x + 2.0, y0, s["btitle"], size=5.7, weight="bold")
@@ -362,8 +410,8 @@ def main():
             txt(ax, x + CW - 2.0, y0 + 6.8, "512", size=4.8, color=MUTED, ha="right")
         # memory: the delays (dots) and, for speech, the host traces; the text says only what is drawn
         y0 = rows["mem"][0]
-        tline(ax, x + 2.0, y0 + 4.3, CW - 4.0, s["taps"], shade=s["shade"], traces=s["traces"], ahead=s["ahead"])
-        txt(ax, x + 2.0, y0 + 7.4, s["mtxt"], size=5.4)
+        tline(ax, x + 2.0, y0 + 4.3, CW - 4.0, s["taps"], shade=s["shade"], traces=s["traces"], ahead=s["ahead"], skip=s["skip"])
+        delay_pointers(ax, x + 2.0, y0 + 4.3, CW - 4.0, s["ptrs"])
         # on the chip: the network, and where it sits
         y0, h0 = rows["chip"]
         topology(ax, x + 1.6, y0 + 0.2, 26.0, h0 - 2.4, s["nets"], s["n_in"], s.get("read", "last"))
@@ -380,7 +428,7 @@ def main():
             xe = di.trace_readout(ax, x + 2.0, y0, 16.0, 7.5, stages=1, color=SPECK_D)
             di.arr(ax, (xe + 0.8, y0 + 3.8), (xe + 3.4, y0 + 3.8))
             di.phoneme_scores(ax, xe + 4.2, y0, CW - (xe + 4.2 - x) - 2.0, 9.0, color=SPECK_D)
-        txt(ax, x + 2.0, y0 + 9.6, s["rtxt"], size=5.4)
+        jots(ax, [(x + 2.0 + f * (CW - 4.0), t) for f, t in s["rj"]], y0 + 10.4)
 
     # ---- the rule
     end = sy + sh
