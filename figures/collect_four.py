@@ -35,6 +35,10 @@ from collect_final import JENKINS_CHIP as JENKINS_VAL   # the validation-selecte
 # the hard-reset ones on validation in the chip model (chip/motor_soft_compare.py: 42 of 45 sessions); devkit run of
 # speck_deploy_motor_soft.zip. The hard-reset run (results_snn_bci_laptop_final/motor/final_v3) was the final until then.
 SPECK_VAL = FINAL.parent / "results_motor_soft" / "motor" / "final_v3_soft"   # Motor (I) Speck, validation-selected
+# 2026-12-02: Motor (I)'s Speck SNNs read out like every other chip decoder: a linear map on the 36 outputs' traces,
+# fitted to the chip model's spikes on training trials (chip/motor1_soft_refit.sbatch on Oscar) and applied to the
+# recorded chip test spikes (chip/motor1_apply_refit.py): <session>_test.json. The population vector was the readout until then.
+MOTOR1_REFIT = FINAL / "motor1_refit_soft"
 
 
 VAL = MOTOR.parent / "final_v3"           # validation-selected checkpoints (train_snn.py --val-frac), where scored
@@ -75,6 +79,10 @@ def motor_rows(exp, subjects):
                         r = json.load(open(rf))
                         b = r[r["chosen"]]
                         cc, rm = (b["cc_x"] + b["cc_y"]) / 2, b["rmse_chip_test"]
+                    elif k == "speck" and subj != "jenkins_m1":                    # Motor (I): the refitted readout
+                        b = json.load(open(MOTOR1_REFIT / f"{session}_test.json"))
+                        assert b["same_checkpoint"], session
+                        cc, rm = (b["cc_x"] + b["cc_y"]) / 2, b["rmse"]
                     rows.append((exp, subj, session, MOTOR_NAMES[k], "cc", cc))
                     rows.append((exp, subj, session, MOTOR_NAMES[k], "rmse", rm))
     return rows

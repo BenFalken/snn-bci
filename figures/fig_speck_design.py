@@ -304,8 +304,8 @@ SPECK_COLS = [
          cores={5: ("L1", use(384, 128, 5), C1), 3: ("L2", use(128, 256, 3), C1), 6: ("L3", use(256, 256, 6), C1),
                 0: ("out", use(256, 36, 0), C1)},
          ctxt="four layers on four cores; the last holds\n36 output neurons, 18 per axis",
-         rj=[(0.0, "36 output neurons"), (0.5, "a population vector per axis")],
-         cal="× 0.5 to 1", cal2="Jenkins × 1 to 1.5", cal3="readout refit:\nJenkins", extra=(3, "one network per session")),
+         rj=[(0.0, "36 outputs, smoothed"), (0.5, "velocity (x, y)")],
+         cal="× 0.5 to 1", cal2="Jenkins × 1 to 1.5", cal3="readout refit", extra=(3, "one network per session")),
     dict(btitle="48 channels × 9 delays = 432", bars=[(48, 9, C1, "")],
          frac=0.10, ylab="48 channels", step="4 ms step",
          taps=[0.32, 0.16, 0.08, 0.04, 0, -0.04, -0.08, -0.16, -0.32], shade=None, traces=None, ahead=0.32,
@@ -417,21 +417,22 @@ def main():
         core_map(ax, x + CW - 18.6, y0 + 1.2, s["cores"])
         # readout
         y0 = rows["read"][0]
-        if i == 0:                                       # ① the output neurons, ② the decoded vector
-            di.population(ax, x + 3.2, y0, CW - 7.6, 6.5)
-            di.badge(ax, x + 1.6, y0 + 3.2, 1)
-            di.badge(ax, x + CW - 2.6, y0 + 3.2, 2)
-            ox = x + 2.0 + 0.5 * (CW - 4.0)
-        else:                                            # ① the traces read, ② what they are mapped to
-            xe = di.trace_readout(ax, x + 3.2, y0, 15.0, 7.5, stages=1, color=SPECK_D)
-            di.badge(ax, x + 1.6, y0 + 3.8, 1)
-            di.arr(ax, (xe + 0.8, y0 + 3.8), (xe + 3.4, y0 + 3.8))
-            di.badge(ax, xe + 5.0, y0 + 3.8, 2)
-            ox = xe + 6.4
-            if i == 1:
-                di.spectrogram(ax, ox, y0 + 0.4, CW - (ox - x) - 2.0, 7.0)
-            else:
-                di.phoneme_scores(ax, ox, y0, CW - (ox - x) - 2.0, 9.0, color=SPECK_D)
+        # ① the traces read (motor: the 36 outputs, smoothed twice), ② what they are mapped to (every task: a linear
+        # map fitted to the chip model's spikes; Motor (I) since 2026-12-02, a population vector until then)
+        xe = di.trace_readout(ax, x + 3.2, y0, 15.0, 7.5, stages=2 if i == 0 else 1, color=SPECK_D)
+        di.badge(ax, x + 1.6, y0 + 3.8, 1)
+        di.arr(ax, (xe + 0.8, y0 + 3.8), (xe + 3.4, y0 + 3.8))
+        di.badge(ax, xe + 5.0, y0 + 3.8, 2)
+        ox = xe + 6.4
+        ow = CW - (ox - x) - 2.0
+        if i == 0:                                       # velocity, as in the LSNN figure
+            tt = np.linspace(0, 1, 60)
+            v = 0.6 * np.sin(2 * np.pi * 1.2 * tt) + 0.3 * np.sin(2 * np.pi * 2.6 * tt + 1)
+            ax.plot(ox + ow * tt, y0 + 3.8 - 2.6 * v, color=di.INK, lw=0.9, zorder=8)
+        elif i == 1:
+            di.spectrogram(ax, ox, y0 + 0.4, ow, 7.0)
+        else:
+            di.phoneme_scores(ax, ox, y0, ow, 9.0, color=SPECK_D)
         di.numbered_notes(ax, [(x + 2.0, s["rj"][0][1]), (ox - 1.0, s["rj"][1][1])], y0 + 10.4)
 
     # ---- the rule

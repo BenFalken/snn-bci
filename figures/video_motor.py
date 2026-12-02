@@ -12,9 +12,10 @@ the soft-reset Speck SNN.
 
 Data: final_v3/<subject>/sessions/<session>_arrays.npz (the validation-selected laptop run's test segment, 4 ms steps:
 y_true = velocity in mm/s, y_pos = hand position in mm, pred_qrnn, pred_snn = the LSNN); the Speck lane:
-  indy, loco   results_motor_soft/motor/final_v3_soft/<subject>/sessions/<session>_arrays.npz pred_speck (the soft-reset
-               networks on the devkit; that run's segment starts 14 steps earlier, so it is aligned on its end and its
-               y_true checked against final_v3's)
+  indy, loco   final_results/motor1_refit_soft/<session>_pred.npy: the soft-reset networks' recorded devkit spikes
+               (results_motor_soft/motor/final_v3_soft/.../<session>_arrays.npz) through the refitted linear readout
+               (chip/motor1_apply_refit.py); that run's segment starts 14 steps earlier, so it is aligned on its end and
+               its y_true checked against final_v3's
   jenkins_m1   --speck-pred <session>_arrays.npz from the soft-reset devkit run (motor_chip.py; refitted readout, as
                deployed), aligned trial by trial; without it, final_results/jenkins_refit/<session>_pred.npy, the
                EARLIER test-selected network, and the video says so.
@@ -110,7 +111,8 @@ def main():
     elif a.subject in ("indy", "loco"):
         s = np.load(DL / f"results_motor_soft/motor/final_v3_soft/{a.subject}/sessions/{a.session}_arrays.npz")
         assert np.allclose(s["y_true"][-n_all:], z["y_true"]), "the soft-reset run's test segment does not match"
-        v["speck"] = s["pred_speck"][-n_all:].astype(float)
+        r = DL / f"final_results/motor1_refit_soft/{a.session}_pred.npy"     # the refitted readout (2026-12-02)
+        v["speck"] = np.load(r)[-n_all:].astype(float)                     # on the same recorded chip spikes
     else:
         v["speck"] = np.load(DL / f"final_results/jenkins_refit/{a.session}_pred.npy").astype(float)
         provisional = True

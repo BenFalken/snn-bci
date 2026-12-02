@@ -27,6 +27,11 @@ def r2(p, y):
     return float(1 - ((p - y) ** 2).sum() / ((y - y.mean()) ** 2).sum())
 
 
+def rmse(p, y):
+    """The motor pipeline's RMSE (combined_metrics.json): the mean of the x and y RMSEs."""
+    return float(np.mean(np.sqrt(((p - y) ** 2).mean(0))))
+
+
 def main():
     pa = argparse.ArgumentParser()
     pa.add_argument("--refit", default=str(DL / "final_results" / "motor1_refit_soft"))
@@ -46,11 +51,11 @@ def main():
         if ck and s in md5:
             same = hashlib.md5(open(ck[0], "rb").read()).hexdigest() == md5[s]
         out = dict(session=s, chosen=json.load(open(R / f"{s}.json"))["chosen"], same_checkpoint=same,
-                   rmse=float(np.sqrt(((pred - y) ** 2).mean())),
+                   rmse=rmse(pred, y),
                    cc_x=float(np.corrcoef(pred[:, 0], y[:, 0])[0, 1]), cc_y=float(np.corrcoef(pred[:, 1], y[:, 1])[0, 1]),
                    r2_x=r2(pred[:, 0], y[:, 0]), r2_y=r2(pred[:, 1], y[:, 1]))
         pv = z["pred_speck"].astype(np.float64)
-        out["population_vector"] = dict(rmse=float(np.sqrt(((pv - y) ** 2).mean())),
+        out["population_vector"] = dict(rmse=rmse(pv, y),
                                         cc=float(np.mean([np.corrcoef(pv[:, i], y[:, i])[0, 1] for i in (0, 1)])))
         json.dump(out, open(R / f"{s}_test.json", "w"), indent=1)
         np.save(R / f"{s}_pred.npy", pred.astype(np.float32))
