@@ -35,7 +35,11 @@ done
 # ---- 4. ladders
 echo "== 2. ladders (released 2026-12-02)   audio: $(qcount LADDER_A); motor: $(qcount LADDER_M); speech: $(qcount LADDER_S)"
 echo "$Q" | awk -F'|' '$2 ~ /^LADDER/ && $3 != "RUNNING" {print "   not running: " $1 " " $2 " " $3 " (" $5 ")"}' | head -8
-bash "$REPO/ladder/ladder_check.sh" | grep -v "^ *[0-9]* *LADDER\|VERBOSE"
+LC=$(bash "$REPO/ladder/ladder_check.sh"); echo "$LC" | grep -v "^ *[0-9_]* *LADDER\|VERBOSE"
+RQ=$(echo "$Q" | awk -F'|' '$2 ~ /^LADDER/ && $5 ~ /requeued held|JobHeldAdmin|launch failed/ {print $1}' | xargs)
+[ -n "$RQ" ] && NEXT+=("Oscar: release the tasks Slurm requeued held after a node failure: scontrol release $RQ")
+echo "$LC" | grep -q "== motor: 54 of 54 done" && [ ! -s "$REPO/ladder/results/ladder_scores_motor.csv" ] && ! inq LADDER_SCORE_M && \
+  NEXT+=("Oscar: score the motor ladder (test splits are only here): cd ~/snn-bci && sbatch ladder/score_motor.sbatch")
 
 # ---- finished
 f20=$(ls -d "$H"/scratch/audio_final20_{Neil,Gomez}/*/done 2>/dev/null | wc -l | xargs)
