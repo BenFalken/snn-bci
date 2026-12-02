@@ -38,9 +38,11 @@ n_ok=0; n_tot=0
 while read -r subj S k; do
   n_tot=$((n_tot + 1)); [ -n "$(ls "$MD/snn_datasets/bmi/$subj/mua_8_group/$S/train" 2>/dev/null)" ] && n_ok=$((n_ok + 1))
 done < <(grep -v '^#' "$REPO/motor/speck_l1_factors_val_soft.txt" | awk '$1 == "indy" || $1 == "loco"')
-fails=$(grep -lE "Error|Traceback" "$REPO"/motor/logs/REBUILD_MUA8_*.out 2>/dev/null | wc -l | xargs)
+jid=$(ls "$REPO"/motor/logs/REBUILD_MUA8_*_*.out 2>/dev/null | sed 's/.*REBUILD_MUA8_\([0-9]*\)_.*/\1/' | sort -n | tail -1)
+LOGS=$(ls "$REPO"/motor/logs/REBUILD_MUA8_${jid}_*.out 2>/dev/null)                  # the newest job's logs only
+fails=$([ -n "$LOGS" ] && grep -lE "Error|Traceback" $LOGS 2>/dev/null | wc -l | xargs || echo 0)
 echo "== 2. Motor (I) data rebuild: $n_ok of $n_tot sessions have training data   $(qcount REBUILD_MUA8)$([ "${fails:-0}" != 0 ] && echo ", $fails logs with errors")"
-[ "${fails:-0}" != 0 ] && echo "   first error: $(grep -hE "Error" "$REPO"/motor/logs/REBUILD_MUA8_*.out | head -1 | cut -c1-100)"
+[ "${fails:-0}" != 0 ] && echo "   first error (job $jid): $(grep -hE "Error" $LOGS | head -1 | cut -c1-100)"
 
 # ---- 3. Motor (I) readout refit
 n_fit=$(ls "$MD"/motor1_refit_soft/*_readout.npz 2>/dev/null | wc -l | xargs)
@@ -61,7 +63,6 @@ fi
 # ---- finished
 f20=$(ls -d "$H"/scratch/audio_final20_{Neil,Gomez}/*/done 2>/dev/null | wc -l | xargs)
 echo "== done: final 20-word audio LSNN, $f20 of 12 finished"
-[ "$f20" -eq 12 ] && NEXT+=("Mac (your Terminal), once: cd ~/Documents/GitHub/snn-bci && FETCH_ONLY=1 bash audio/speck/final20_eval.sh   (Neil F20S s99's final checkpoint)")
 
 echo
 echo "== next"
