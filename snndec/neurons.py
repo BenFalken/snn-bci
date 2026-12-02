@@ -58,8 +58,8 @@ class SpikingLayer(nn.Module):
         """tau_syn (lo, hi) steps: one trained synaptic time constant per neuron, log-spaced; None = no filter.
         dropout: on this layer's input (training only)."""
         super().__init__()
-        if reset not in ('soft', 'hard'):
-            raise ValueError(f"reset must be 'soft' or 'hard', got {reset!r}")
+        if reset not in ('soft', 'hard', 'hard_grad'):
+            raise ValueError(f"reset must be 'soft', 'hard' or 'hard_grad', got {reset!r}")
         self.width, self.reset, self.threshold = n_out, reset, float(threshold)
         self.max_spikes, self.min_vmem, self.max_vmem = max_spikes, min_vmem, max_vmem
         self.ff = nn.Linear(n_in, n_out, bias=False)
@@ -110,7 +110,12 @@ class SpikingLayer(nn.Module):
         v = st['v'] + current
         thr = self.threshold if self.adapt_mask is None else self.threshold + self.adapt_scale * st['b'] * self.adapt_mask
         s = _Spike.apply(v, thr, self.max_spikes, self._grad)
-        v = v - s * thr if self.reset == 'soft' else v * (s == 0)
+        if self.reset == 'soft':
+            v = v - s * thr
+        elif self.reset == 'hard_grad':      # hard reset, the gradient passed through it (-v x surrogate), as soft reset's
+            v = v * (1 - s.clamp(max=1))     # is; same forward as 'hard' (training only: the component ladder's LSNN)
+        else:
+            v = v * (s == 0)
         if self.min_vmem is not None or self.max_vmem is not None:
             v = torch.clamp(v, min=self.min_vmem, max=self.max_vmem)
         st['v'], st['s'] = v, s

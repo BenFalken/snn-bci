@@ -34,3 +34,9 @@ recipe rather than being rungs themselves.
    `ladder/results/ladder_{scores,summary}.csv` and `figures/figures/fig_ladder.pdf` (one panel per design; per task,
    the share of the full recipe's fidelity lost when each component is removed). Unfinished runs are scored from
    their best checkpoint so far and flagged `partial`.
+
+**Audio LSNN hard reset (2026-12-02).** With the reset blocking the gradient (`reset=hard`), the audio LSNN's gradient
+explodes (~1e17 on the first batch; r_valid ~ 0, 9951008_4/_13). Audio trains on 150-step chunks x 10 substeps with no
+truncation; motor's short trials and speech's 100-step TBPTT stay bounded. The audio rung uses `reset=hard_grad`
+instead: the same forward pass, with the gradient passed through the reset (-v x surrogate) as soft reset's is.
+Resubmitted as array tasks 4 and 13 (see oscar_job_log). Say so in Supplementary Note 7.

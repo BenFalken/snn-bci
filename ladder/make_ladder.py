@@ -74,6 +74,9 @@ def main():
     for seed in AUDIO_SEEDS:
         base = drop(final_line("audio/speck/runs_final20_lsnn.txt", f"{AUDIO_LSNN_RUN}_s1337"), "train.seed")
         for r, sets in LSNN_RUNGS.items():
+            if r == "hard":     # audio trains on 150-step chunks x 10 substeps without truncation: with the reset blocking
+                sets = "model.layers.reset=hard_grad"   # the gradient, it explodes (~1e17, r ~ 0; 2026-12-02); the gradient
+            #                     passes through the reset instead, as through soft reset's (same forward pass as 'hard')
             audio.append(f"lsnn_{r}_s{seed} | audio_lsnn | {data} | {apply(base, f'train.epochs=30 train.seed={seed} {sets}')}")
         base = drop(final_line("audio/speck/runs_final20_speck.txt", f"{AUDIO_SPECK_RUN}_s1337"), "train.seed")
         for r, sets in {"full": "", "nodelay": "model.input.delays=[8]",
