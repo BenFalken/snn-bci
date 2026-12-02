@@ -39,7 +39,12 @@ def sig2(x):
 
 
 def pval(p):
-    return f"{p:.2f}" if p >= 0.01 else (f"{p:.3f}" if p >= 0.001 else f"{p:.0e}".replace("e-0", r"\times10^{-") + "}")
+    if p >= 0.01:
+        return f"{p:.2f}"
+    if p >= 0.001:
+        return f"{p:.3f}"
+    mant, ex = f"{p:.0e}".split("e")
+    return rf"{mant}\times10^{{{int(ex)}}}"
 
 
 def cohort_counts():
