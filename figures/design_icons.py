@@ -155,18 +155,25 @@ def population(ax, x, y, w, h, color=style.COLOR["speck"]):
 
 
 # ---------------------------------------------------------------- training
-def loso(ax, x, y, w, h, color=LSNN):
+def loso(ax, x, y, w, h, color=LSNN, labels=True):
     """Pre-train on all other sessions, then fine-tune on the session itself."""
     bw, gap = 2.4, 0.6
     for k in range(6):
         ax.add_patch(Rectangle((x + k * (bw + gap), y + 1.0), bw, 4.0, fc="#d9dbe1" if k != 3 else "white",
                                ec=FAINT if k != 3 else color, lw=0.6, ls="-" if k != 3 else (0, (1.5, 1)), zorder=8))
     xx = x + 6 * (bw + gap) + 0.4
-    arr(ax, (xx, y + 3), (xx + 3, y + 3))
-    t(ax, xx + 3.4, y + 1.0, "pre-train", size=4.4, color=INK, weight="bold")
-    arr(ax, (xx + 13.2, y + 3), (xx + 16.2, y + 3))
+    if not labels:                                     # one arrow from the other sessions to this one
+        arr(ax, (xx, y + 3), (xx + 16.2, y + 3))
+    else:
+        arr(ax, (xx, y + 3), (xx + 3, y + 3))
+    if labels:
+        t(ax, xx + 3.4, y + 1.0, "pre-train", size=4.4, color=INK, weight="bold")
+    if labels:
+        arr(ax, (xx + 13.2, y + 3), (xx + 16.2, y + 3))
     ax.add_patch(Rectangle((xx + 16.6, y + 1.0), bw, 4.0, fc=LSNN_L, ec=color, lw=0.7, zorder=8))
-    t(ax, xx + 19.8, y + 1.0, "fine-tune on\nthis session", size=4.4, color=INK, weight="bold")
+    if labels:
+        t(ax, xx + 19.8, y + 1.0, "fine-tune on\nthis session", size=4.4, color=INK, weight="bold")
+    return xx
 
 
 def noise_dropout(ax, x, y, w, h):

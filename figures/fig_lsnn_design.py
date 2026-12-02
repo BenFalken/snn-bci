@@ -90,6 +90,19 @@ def mem_line(ax, x, y, w, reach=1.3, shade=None, word=None, ahead=None):
         txt(ax, f(-word / 2), y - 3.6, "example word duration", size=4.7, color=MUTED, ha="center", va="bottom")
 
 
+def badge(ax, x, y, n):
+    """A numbered marker: light grey disc, the number inside."""
+    ax.add_patch(plt.Circle((x, y), 0.95, fc="#e3e6ec", ec="none", zorder=9))
+    ax.text(x, y + 0.05, str(n), fontsize=4.6, fontweight="bold", color=INK, ha="center", va="center", zorder=10)
+
+
+def notes(ax, x, y, items, dy=2.4):
+    """Brief notes, one per line, each after its numbered marker."""
+    for k, s in enumerate(items):
+        badge(ax, x + 1.0, y + k * dy, k + 1)
+        txt(ax, x + 2.5, y + k * dy, s, size=5.1, va="center")
+
+
 def input_panel(ax, x, y0, c, i):
     """The input as a panel with axes: lines (y, rotated label) against time (x, one step bracketed). A task that scales
     its input per day shows two days side by side, each with its own factor above it (audio: a scale s, each day's
@@ -160,16 +173,16 @@ def core_box(ax, x, y, w, h):
 COLS = [
     dict(name="Motor (I, II)", inp="binary", ylab="96 channels", step="4 ms", days=None, topo=(96, [256, 256], 2, "velocity"),
          mem=dict(reach=1.3, shade=(-0.20, -0.12, "M1 lead")),
-         out="velocity", stages=2, rtxt="both layers, two leaky stages",
-         train="loso", ttxt="pre-trained on the other sessions,\nfine-tuned on each"),
+         out="velocity", stages=2, rnotes=["both-layer readout", "2 leaky EMA stages"],
+         train="loso", tnotes=["pre-train on the other sessions", "fine-tune on this session"]),
     dict(name="Audio", inp="sparse", ylab="96 channels", step="4 ms", days=("scale", "s"), topo=(96, [256, 256], 128, "bands"),
          mem=dict(reach=0.3, ahead=0.32),
-         out="spectrum", stages=1, rtxt="both layers, one leaky stage",
-         train="noise", ttxt="squared error and its frame-to-frame\nchange; input noise, dropout"),
+         out="spectrum", stages=1, rnotes=["both-layer readout", "1 leaky EMA stage"],
+         train="noise", tnotes=["input noise and offset", "dropout", "loss: spectrum and its frame-to-frame change"]),
     dict(name="Speech", inp="graded", ylab="256 features", step="20 ms", days=("gain", "g"), topo=(256, [1024, 1024], 41, "classes"),
          mem=dict(reach=1.3, word=0.5),
-         out="phonemes", stages=1, rtxt="both layers, one leaky stage, CTC",
-         train="noise", ttxt="CTC loss; input noise, dropout"),
+         out="phonemes", stages=1, rnotes=["both-layer readout", "1 leaky EMA stage"],
+         train="noise", tnotes=["input noise and offset", "dropout", "loss: CTC"]),
 ]
 
 
@@ -185,7 +198,7 @@ def main():
     sy = 1.0
     cy, ch = sy + 1.5, 22.0
     rows, y = {}, cy + ch + 11.0
-    for k, h in (("in", 12.5), ("net", 17.0), ("mem", 9.0), ("read", 13.0), ("train", 11.5)):
+    for k, h in (("in", 12.5), ("net", 17.0), ("mem", 9.0), ("read", 15.0), ("train", 15.5)):
         rows[k] = (y, h)
         y += h + 1.6
     sh = y + 0.4 - sy
@@ -208,9 +221,11 @@ def main():
         y0 = rows["mem"][0]
         mem_line(ax, x + 2.0, y0 + 4.6, CW - 4.0, **c["mem"])
         y0 = rows["read"][0]
-        xe = di.trace_readout(ax, x + 2.0, y0, 18.0, 7.5, stages=c["stages"])
+        xe = di.trace_readout(ax, x + 3.2, y0, 17.0, 7.5, stages=c["stages"])
+        badge(ax, x + 1.6, y0 + 3.8, 1)                 # both layers' traces
         di.arr(ax, (xe + 0.8, y0 + 3.8), (xe + 3.4, y0 + 3.8))
         txt(ax, xe + 2.1, y0 + 3.0, "Σ", size=5.0, color=MUTED, ha="center", va="bottom")
+        badge(ax, xe + 2.1, y0 + 5.7, 2)                # the leaky stage(s)
         ox, ow = xe + 4.2, CW - (xe + 4.2 - x) - 2.0
         if c["out"] == "velocity":
             tt = np.linspace(0, 1, 60)
@@ -220,10 +235,17 @@ def main():
             di.spectrogram(ax, ox, y0 + 0.4, ow, 7.0)
         else:
             di.phoneme_scores(ax, ox, y0, ow, 9.0)
-        txt(ax, x + 2.0, y0 + 9.6, c["rtxt"], size=5.3)
+        notes(ax, x + 2.0, y0 + 9.7, c["rnotes"])
         y0 = rows["train"][0]
-        (di.loso if c["train"] == "loso" else di.noise_dropout)(ax, x + 2.0, y0, CW - 4.0, 7.0)
-        txt(ax, x + 2.0, y0 + 7.6, c["ttxt"], size=5.3)
+        if c["train"] == "loso":
+            xx = di.loso(ax, x + 2.0, y0, CW - 4.0, 7.0, labels=False)
+            badge(ax, xx + 8.1, y0 + 1.5, 1)               # pre-train: the arrow from the other sessions
+            badge(ax, xx + 16.6 + 2.4 + 1.8, y0 + 3.0, 2)  # fine-tune: this session
+        else:
+            di.noise_dropout(ax, x + 2.0, y0, CW - 4.0, 7.0)
+            badge(ax, x + 2.0 + 12.4, y0 + 2.6, 1)         # input noise
+            badge(ax, x + 2.0 + 15 + 8.6, y0 + 3.1, 2)     # dropout
+        notes(ax, x + 2.0, y0 + 8.0, c["tnotes"])
     Hn = sy + sh + 1.5
     fig.set_size_inches(W * style.MM, Hn * style.MM)
     ax.set_ylim(Hn, 0)
