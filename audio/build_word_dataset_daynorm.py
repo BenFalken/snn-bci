@@ -26,6 +26,9 @@ Written under pipeline_data/<subject>/<region>/<name>/:
 Usage (the final cohorts; both splits follow the rule above: Neil's reproduces its original 20-word split exactly):
     python3 build_word_dataset_daynorm.py --subject Neil --region aSTG
     python3 build_word_dataset_daynorm.py --subject Neil --region aSTG --fine      (+ the 4 ms inputs)
+The reference study's own five-word task (Supplementary Note 10), same rules:
+    python3 build_word_dataset_daynorm.py --subject Neil --region aSTG --vocab tree,good,north,cricket,program \
+        --name FIVEWORD_DAYNORM --clamp-ends [--fine]
 then
     python3 run_auditory_experiment.py --subject Neil --region aSTG --date ALLWORDS_VOCAB20_DAYNORM --all-decoders \
         --epochs 100 --units 1024
@@ -52,7 +55,7 @@ def epochs_from_log(args):
     """Every verified epoch as (row, day features, day targets, first frame, end frame), padded by --pad-s."""
     rows = []
     for r in csv.DictReader(open(f"{args.data_root}/{args.subject}/{args.region}/word_human_verified_log.csv")):
-        if r["verified_word"] in TWENTY_WORD_VOCABULARY:
+        if r["verified_word"] in (args.vocab.split(",") if args.vocab else TWENTY_WORD_VOCABULARY):
             rows.append(r)
         elif args.include_novel and r.get("novel_word"):          # the novel words (bloop, pop, goop): same
             r = dict(r, verified_word=r["novel_word"])            # speaker, volume and cadence as the vocabulary
@@ -73,6 +76,8 @@ def epochs_from_log(args):
         base, n_samples = offset[r["session"]]
         a = max(0, int(r["start_sample"]) - pad) // bs
         b = -(-min(n_samples, int(r["end_sample"]) + pad) // bs)
+        if args.clamp_ends:                                         # padding past the day's last frame
+            b = min(b, len(feats) - base)
         out.append((r, base + a, base + b))
     return out, days
 
@@ -186,6 +191,11 @@ def main():
     ap.add_argument("--keep-split-from", default=None, help="an earlier cohort's prep/epochs.csv: its epochs keep "
                     "their split")
     ap.add_argument("--name", default=NAME)
+    ap.add_argument("--clamp-ends", action="store_true", help="end an epoch whose padding runs past its day's last "
+                    "frame at that frame (new cohorts; the two 20-word cohorts were built without it, and are rebuilt "
+                    "exactly without it)")
+    ap.add_argument("--vocab", default=None, help="comma-separated words instead of the 20-word vocabulary (e.g. the "
+                    "reference study's five-word task: tree,good,north,cricket,program -> --name FIVEWORD_DAYNORM)")
     ap.add_argument("--fine", action="store_true", help="the 4 ms inputs of the spiking decoders: rebuild this cohort exactly "
                     "(checked against its existing files, which are not rewritten) and write only its 4 ms inputs "
                     "from each day's features_4ms.npy (audio/prepare_fine_bins.py): pipeline/features_4ms_counts.npy "

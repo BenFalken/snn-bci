@@ -9,14 +9,16 @@
 source "${SLURM_SUBMIT_DIR:-$(cd "$(dirname "$0")" && pwd)}/../snnbci_env.sh"
 set -euo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
-DL="$SNNBCI_WORKSPACE"; AD="$SNNBCI_AUDITORY_DATA"; CAL="$DL/final_results/audio_final20"
+TAG=${TAG:-final20}; COH=${COH:-ALLWORDS_VOCAB20_DAYNORM}   # TAG=five COH=FIVEWORD_DAYNORM: the five-word task (speck_deploy_audio_five.zip)
+Z=speck_deploy_audio; [ "$TAG" = final20 ] || Z=speck_deploy_audio_$TAG
+DL="$SNNBCI_WORKSPACE"; AD="$SNNBCI_AUDITORY_DATA"; CAL="$DL/final_results/audio_$TAG"
 RUN=F20_FS3; RF=refit
-T="$(mktemp -d)/speck_deploy_audio"
+T="$(mktemp -d)/$Z"
 mkdir -p "$T"/{code/snn-decoders,models/audio,data,results}
 rsync -a --exclude __pycache__ --exclude rounds "$REPO/snndec" "$REPO/chip" "$T/code/snn-decoders/"
 : > "$T/models/audio/scales.txt"
 for m in Neil Gomez; do
-  P="$AD/$m/aSTG/ALLWORDS_VOCAB20_DAYNORM/pipeline"; Dp="$T/data/$m/pipeline"; mkdir -p "$Dp"
+  P="$AD/$m/aSTG/$COH/pipeline"; Dp="$T/data/$m/pipeline"; mkdir -p "$Dp"
   cp "$P/features_4ms_counts.npy" "$P/window_targets_test.npy" "$Dp/"            # once per monkey (the 4 ms input)
   python3 -c "
 import numpy as np, json
@@ -25,7 +27,7 @@ json.dump({'n': n, 'W': int(np.load(f'{P}/window_features_train.npy', mmap_mode=
   for s in s11 s1337 s99; do
     R="$CAL/${m}_${RUN}_$s"; D="$T/models/audio/${m}_${RUN}_$s"; mkdir -p "$D"
     [ -f "$R/$RF/readout_event.npz" ] || { echo "not calibrated yet: $R/$RF (run audio/speck/final20_speck.sh)"; exit 1; }
-    cp "$SNNBCI_SNN_RUNS/audio_final20_$m/${RUN}_$s/best.pt" "$D/model.pt"
+    cp "$SNNBCI_SNN_RUNS/audio_${TAG}_$m/${RUN}_$s/best.pt" "$D/model.pt"
     cp "$R/$RF/readout_event.npz" "$D/readout_refit.npz"
     echo "${m}_${RUN}_$s $(python3 -c "import json; print(json.load(open('$R/sweep.json'))['chosen_scale'])")" >> "$T/models/audio/scales.txt"
   done
@@ -51,5 +53,5 @@ done < models/audio/scales.txt
 echo "done: send back the results/ folder"
 RUN
 chmod +x "$T/run.sh"
-( cd "$(dirname "$T")" && rm -f "$DL/speck_deploy_audio.zip" && zip -qr "$DL/speck_deploy_audio.zip" speck_deploy_audio )
-du -h "$DL/speck_deploy_audio.zip"; cat "$T/models/audio/scales.txt"
+( cd "$(dirname "$T")" && rm -f "$DL/$Z.zip" && zip -qr "$DL/$Z.zip" "$Z" )
+du -h "$DL/$Z.zip"; cat "$T/models/audio/scales.txt"
