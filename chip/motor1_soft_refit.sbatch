@@ -20,6 +20,7 @@ set -eo pipefail
 cd "${SLURM_SUBMIT_DIR:-.}"
 ENV_SCRIPT="${ENV_SCRIPT:-$SNNBCI_ROOT/speech/scripts/snn_config.sh}"
 REPO="$(pwd)"
+export BASE_DIR="${BASE_DIR:-$SNNBCI_OSCAR_SCRATCH}"    # snn_config.sh requires it (as ladder/run_ladder.sbatch)
 cd "$(dirname "$ENV_SCRIPT")" && source "$ENV_SCRIPT" && activate_env && cd "$REPO"
 export OMP_NUM_THREADS=${SLURM_CPUS_PER_TASK:-2}
 DR="$SNNBCI_OSCAR_MOTOR_DATA"; O="$DR/motor1_refit_soft"; mkdir -p "$O" chip/logs
