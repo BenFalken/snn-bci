@@ -25,6 +25,12 @@ recipe rather than being rungs themselves.
 1. Mac, once the audio LSNN arm is chosen (`figures/collect_final.AUDIO_LSNN_RUN`): `python3 ladder/make_ladder.py`,
    then `python3 ladder/dryrun_local.py <scratch dir>` (every motor and audio rung for one short epoch), commit, push.
 2. Oscar: `cd ~/snn-bci && git pull && bash ladder/submit_ladder.sh`; progress `bash ladder/ladder_check.sh`.
-3. Mac, when done: fetch, score each run on its test split in the task's own metric, and draw the figure (one panel
-   per design; rows the components; per task the share of the full network's fidelity lost). The scoring script is
-   written once the runs are in.
+3. Oscar, when the motor ladder is done (its test splits are only on Oscar): `sbatch ladder/score_motor.sbatch`
+   -> `ladder/results/ladder_scores_motor.csv`.
+4. Mac, your own Terminal (one Duo prompt): `bash ladder/fetch_ladder.sh` (networks, train logs, the speech logs of
+   job `LADDER_SPEECH_JOB`, default 9943915, and the motor scores).
+5. Mac: `python3 ladder/score_ladder.py` scores audio (band r and word ID per utterance, monkey N's test set, after
+   streaming each network) and speech (greedy PER at the lowest test CTC loss), merges motor, and writes
+   `ladder/results/ladder_{scores,summary}.csv` and `figures/figures/fig_ladder.pdf` (one panel per design; per task,
+   the share of the full recipe's fidelity lost when each component is removed). Unfinished runs are scored from
+   their best checkpoint so far and flagged `partial`.
