@@ -71,7 +71,7 @@ def score_motor(fetched, motor_data=None):
     from snndec import data
     from snndec.convert import load
     scalers = str(ROOT / "motor" / "snn_training" / "velocity_scalers.json")
-    base = Path(motor_data or env("SNNBCI_MOTOR_DATA")) / "snn_datasets" / "bmi" / "indy" / "mua"
+    base = Path(motor_data or env("SNNBCI_MOTOR_DATA")) / "snn_datasets" / "bmi" / "indy" / "mua_8_group"
     rows = []
     for name in run_names(ROOT / "ladder" / "runs_motor.txt"):
         d = fetched / "scratch" / "ladder_motor" / name

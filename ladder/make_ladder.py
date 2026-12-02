@@ -63,7 +63,7 @@ def main():
     speck_rungs = {"full": speck_final, "nodelay": speck_final + " model.input.delays=[0]",
                    "hard": "model.layers.reset=hard model.layers.min_vmem=-1"}
     for s in MOTOR_SESSIONS:
-        data = f"$SNNBCI_OSCAR_MOTOR_DATA/snn_datasets/bmi/indy/mua/{s}"
+        data = f"$SNNBCI_OSCAR_MOTOR_DATA/snn_datasets/bmi/indy/mua_8_group/{s}"   # the layout every final motor run used (snn_config.sh)
         for r, sets in LSNN_RUNGS.items():
             motor.append(f"lsnn_{r}_{s} | motor_lsnn | {data} | {apply(common, sets)}")
         for r, sets in speck_rungs.items():
