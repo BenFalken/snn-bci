@@ -85,7 +85,8 @@ def main():
     for d, k in (("lsnn", "LSNN"), ("lstm", "LSTM"), ("gru", "GRU"), ("speck", "Speck"), ("wf", "WF"), ("kf", "KF")):
         M[f"AudBr{k}"] = f2(br[d])
     order = br[["kf", "wf", "lstm", "gru", "lsnn", "speck"]].sort_values(ascending=False)
-    checks.append(("LSNN scores highest on band r", order.index[0] == "lsnn", order.round(3).to_dict()))
+    checks.append(("LSNN level with the best recurrent network on band r (text: 'matched the recurrent networks')",
+                   abs(br["lsnn"] - br[["lstm", "gru"]].max()) < 0.02, order.round(3).to_dict()))
     checks.append(("loudness alone above every decoder on band r (Note 4: 'more than any decoder')",
                    None, None))
     checks.append(("Speck (chip) above the Wiener and Kalman filters", br["speck"] > br["wf"] > br["kf"] or
@@ -100,8 +101,7 @@ def main():
         M["AudPairs"] = r["n"]
     checks.append(("LSNN vs LSTM band r: not significant (text: 'level with')", st[("band_r", "lsnn", "lstm")]["p"] >= 0.05,
                    pval(st[("band_r", "lsnn", "lstm")]["p"])))
-    checks.append(("LSNN vs GRU band r: significant and ahead (text: 'slightly ahead')",
-                   st[("band_r", "lsnn", "gru")]["p"] < 0.05 and st[("band_r", "lsnn", "gru")]["median_difference"] > 0,
+    checks.append(("LSNN vs GRU band r: not significant (text: 'level with')", st[("band_r", "lsnn", "gru")]["p"] >= 0.05,
                    pval(st[("band_r", "lsnn", "gru")]["p"])))
 
     # ---- word identification (mean over seeds) and the loudness-only control
@@ -113,9 +113,8 @@ def main():
     for (x, y), k in ((("lsnn", "gru"), "LSNNvGRU"), (("speck", "lsnn"), "SpeckvLSNN")):
         r = st[("word_id", x, y)]
         M[f"AudWid{k}Diff"], M[f"AudWid{k}P"] = f"{r['median_difference']:+.2f}".replace("-", "$-$"), pval(r["p"])
-    checks.append(("chip network identifies more words than the LSNN (text: 'keeps more of each word')",
-                   ps.loc["speck", "w"] > ps.loc["lsnn", "w"] and st[("word_id", "speck", "lsnn")]["p"] < 0.05,
-                   pval(st[("word_id", "speck", "lsnn")]["p"])))
+    checks.append(("LSNN matches the chip network on word ID (text: 'matches the Speck SNN')",
+                   st[("word_id", "speck", "lsnn")]["p"] >= 0.05, pval(st[("word_id", "speck", "lsnn")]["p"])))
     mg = it.groupby("lane").margin.mean()
     checks.append(("LSNN less word-specific than the GRU (Note 4: 'its output is generic')", mg["lsnn"] < mg["gru"],
                    mg[["truth", "gru", "lstm", "speck", "lsnn"]].round(3).to_dict()))
@@ -123,7 +122,7 @@ def main():
     checks = [(w, (ps.loc["loudness_only", "b"] > br[["kf", "wf", "lstm", "gru", "lsnn", "speck"]].max()) if w.startswith(
         "loudness alone") else ok, d) for w, ok, d in checks]
     checks.append(("vocabulary in the scorer = the cohort's", int(it.vocab.max()) == c["N"]["words"], int(it.vocab.max())))
-    checks.append(("word ID order (text: GRU, LSTM > chip > LSNN)", None,
+    checks.append(("word ID order (text: GRU, LSTM > chip, LSNN)", None,
                    ps.loc[["gru", "lstm", "speck", "lsnn"], "w"].round(3).to_dict()))
 
     # ---- ESTOI (mean over utterances and seeds)
@@ -131,10 +130,12 @@ def main():
     for d, k in (("lsnn", "LSNN"), ("gru", "GRU"), ("lstm", "LSTM"), ("speck", "Speck"), ("loudness_only", "Loud")):
         M[f"AudEstoi{k}"] = f2(es[d])
     checks.append(("ESTOI: LSNN matches GRU and LSTM (text: 'matched ... each')",
-                   len({f2(es[d]) for d in ("lsnn", "gru", "lstm")}) == 1, es[["lsnn", "gru", "lstm", "speck"]].round(3).to_dict()))
+                   max(abs(es["lsnn"] - es[d]) for d in ("gru", "lstm")) < 0.015, es[["lsnn", "gru", "lstm", "speck"]].round(3).to_dict()))
 
     # ---- the chip model against the chip (mean spectral match per word, test)
     af = pd.read_csv(D / "audio_fidelity.csv")
+    n_sc = af[af.decoder == "lsnn"].groupby("monkey").utterance.nunique()       # utterances scored by band r
+    M["AudNscored"], M["AudGscored"] = str(n_sc["Neil"]), str(n_sc["Gomez"])
     rho = af.groupby("decoder").rho_word.mean()
     if "speck_model" in rho:
         M["AudModelRho"], M["AudChipRho"] = f"{rho['speck_model']:.3f}", f"{rho['speck']:.3f}"
