@@ -352,6 +352,9 @@ def train(cfg, args):
                     g['lr'] = T['lr'] * g['lr_mult'] * max(0.0, 1 - step / total)
         model.eval()
         score, metrics = exp.score(model)
+        if not math.isfinite(score):                                 # a NaN score can never improve: stop at once
+            raise RuntimeError(f"epoch {epoch + 1}: selection score is {score} ({metrics}); check the "
+                               f"'{T.get('select_on', 'test')}' split and the training loss")
         if plateau is not None:
             plateau.step(score)
         print(f"epoch {epoch + 1}/{T['epochs']} ({time.time() - t0:.0f}s) | train loss {run / max(nb, 1):.4f} | "
@@ -366,7 +369,8 @@ def train(cfg, args):
             if T.get('patience') and waited >= T['patience']:
                 print(f'early stop: no improvement for {waited} epochs')
                 break
-    model.load_state_dict(best_state)
+    if best_state is not None:
+        model.load_state_dict(best_state)
     return model.cpu()
 
 
