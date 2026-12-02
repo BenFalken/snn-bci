@@ -134,8 +134,7 @@ def input_panel(ax, x, y0, c, i):
     txt(ax, gx0 + cw + 0.6, ya + 0.25, f"{c['step']} step", size=4.6, color=INK, va="top")
     txt(ax, gx1 + 1.4, ya + 0.25, "time", size=4.6, color=MUTED, ha="right", va="top")
     ax.plot([gx0 - 0.6] * 2, [top, top + ht], color=FAINT, lw=0.5, zorder=4)            # line axis
-    ax.text(gx0 - 1.2, top + ht / 2, c["ylab"], fontsize=4.6, color=INK, rotation=90, ha="right", va="center",
-            zorder=6)
+    di.fitted_label(ax, gx0 - 1.2, top + ht / 2, c["ylab"], ht)
 
 
 def core_box(ax, x, y, w, h):
@@ -173,15 +172,15 @@ def core_box(ax, x, y, w, h):
 COLS = [
     dict(name="Motor (I, II)", inp="binary", ylab="96 channels", step="4 ms", days=None, topo=(96, [256, 256], 2, "velocity"),
          mem=dict(reach=1.3, shade=(-0.20, -0.12, "M1 lead")),
-         out="velocity", stages=2, rnotes=["both-layer readout", "2 leaky EMA stages"],
+         out="velocity", stages=2, rnotes=["both layers, 2 EMA stages", "velocity (x, y)"],
          train="loso", tnotes=["pre-train on the other sessions", "fine-tune on this session"]),
     dict(name="Audio", inp="sparse", ylab="96 channels", step="4 ms", days=("scale", "s"), topo=(96, [256, 256], 128, "bands"),
          mem=dict(reach=0.3, ahead=0.32),
-         out="spectrum", stages=1, rnotes=["both-layer readout", "1 leaky EMA stage"],
+         out="spectrum", stages=1, rnotes=["both layers, 1 EMA stage", "128 mel bands"],
          train="noise", tnotes=["input noise and offset", "dropout", "loss: spectrum and its frame-to-frame change"]),
     dict(name="Speech", inp="graded", ylab="256 features", step="20 ms", days=("gain", "g"), topo=(256, [1024, 1024], 41, "classes"),
          mem=dict(reach=1.3, word=0.5),
-         out="phonemes", stages=1, rnotes=["both-layer readout", "1 leaky EMA stage"],
+         out="phonemes", stages=1, rnotes=["both layers, 1 EMA stage", "41 phoneme classes"],
          train="noise", tnotes=["input noise and offset", "dropout", "loss: CTC"]),
 ]
 
@@ -198,7 +197,7 @@ def main():
     sy = 1.0
     cy, ch = sy + 1.5, 22.0
     rows, y = {}, cy + ch + 11.0
-    for k, h in (("in", 12.5), ("net", 17.0), ("mem", 9.0), ("read", 15.0), ("train", 15.5)):
+    for k, h in (("in", 12.5), ("net", 17.0), ("mem", 9.0), ("read", 12.5), ("train", 15.5)):
         rows[k] = (y, h)
         y += h + 1.6
     sh = y + 0.4 - sy
@@ -225,8 +224,9 @@ def main():
         badge(ax, x + 1.6, y0 + 3.8, 1)                 # both layers' traces
         di.arr(ax, (xe + 0.8, y0 + 3.8), (xe + 3.4, y0 + 3.8))
         txt(ax, xe + 2.1, y0 + 3.0, "Σ", size=5.0, color=MUTED, ha="center", va="bottom")
-        badge(ax, xe + 2.1, y0 + 5.7, 2)                # the leaky stage(s)
-        ox, ow = xe + 4.2, CW - (xe + 4.2 - x) - 2.0
+
+        badge(ax, xe + 5.0, y0 + 3.8, 2)                # what is decoded
+        ox, ow = xe + 6.4, CW - (xe + 6.4 - x) - 2.0
         if c["out"] == "velocity":
             tt = np.linspace(0, 1, 60)
             v = 0.6 * np.sin(2 * np.pi * 1.2 * tt) + 0.3 * np.sin(2 * np.pi * 2.6 * tt + 1)
@@ -235,7 +235,7 @@ def main():
             di.spectrogram(ax, ox, y0 + 0.4, ow, 7.0)
         else:
             di.phoneme_scores(ax, ox, y0, ow, 9.0)
-        notes(ax, x + 2.0, y0 + 9.7, c["rnotes"])
+        di.numbered_notes(ax, [(x + 2.0, c["rnotes"][0]), (ox - 1.0, c["rnotes"][1])], y0 + 10.4)
         y0 = rows["train"][0]
         if c["train"] == "loso":
             xx = di.loso(ax, x + 2.0, y0, CW - 4.0, 7.0, labels=False)

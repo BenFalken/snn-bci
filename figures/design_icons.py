@@ -20,6 +20,37 @@ def t(ax, x, y, s, size=4.6, color=MUTED, ha="left", va="top", weight="normal", 
     ax.text(x, y, s, fontsize=size, color=color, ha=ha, va=va, fontweight=weight, zorder=9, linespacing=1.2, **kw)
 
 
+def badge(ax, x, y, n):
+    """A numbered marker: light grey disc, the number inside."""
+    ax.add_patch(Circle((x, y), 0.95, fc="#e3e6ec", ec="none", zorder=9))
+    ax.text(x, y + 0.05, str(n), fontsize=4.6, fontweight="bold", color=INK, ha="center", va="center", zorder=10)
+
+
+def numbered_notes(ax, items, y, size=5.1):
+    """Notes after numbered markers, one per (x, text), side by side under the part of the drawing they describe."""
+    for k, (x, s) in enumerate(items):
+        badge(ax, x + 1.0, y, k + 1)
+        ax.text(x + 2.5, y, s, fontsize=size, color=INK, ha="left", va="center", zorder=9)
+
+
+def fitted_label(ax, x, yc, s, h, size=4.6):
+    """A rotated (vertical) axis label centred at (x, yc), right-aligned to x, its length capped at h (mm): the font
+    shrinks until it fits."""
+    s = s.replace(" ", "\n", 1)                       # "96 channels" -> two short lines, larger at the same length
+    tx = ax.text(x, yc, s, fontsize=size, color=INK, rotation=90, ha="right", va="center", zorder=6,
+                 linespacing=1.0)
+    r = ax.figure.canvas.get_renderer()
+    inv = ax.transData.inverted()
+    for _ in range(12):
+        bb = tx.get_window_extent(r)
+        (_, y0), (_, y1) = inv.transform([(bb.x0, bb.y0), (bb.x1, bb.y1)])
+        if abs(y1 - y0) <= h:
+            break
+        size *= 0.94
+        tx.set_fontsize(size)
+    return tx
+
+
 def arr(ax, p0, p1, color=FAINT, lw=0.6, rad=0.0, head=2.6):
     ax.add_patch(FancyArrowPatch(p0, p1, arrowstyle=f"-|>,head_length={head * 0.4},head_width={head * 0.25}",
                                  connectionstyle=f"arc3,rad={rad}", color=color, lw=lw, zorder=7, shrinkA=0,

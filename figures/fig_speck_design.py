@@ -167,8 +167,7 @@ def input_axes(ax, x, y0, s, i):
     txt(ax, gx0 + cw + 0.6, ya + 0.25, s["step"], size=4.6, color=INK, va="top")
     txt(ax, gx1 + 1.4, ya + 0.25, "time", size=4.6, color=MUTED, ha="right", va="top")
     ax.plot([gx0 - 0.6] * 2, [top, top + ht], color=FAINT, lw=0.5, zorder=4)
-    ax.text(gx0 - 1.2, top + ht / 2, s["ylab"], fontsize=4.6, color=INK, rotation=90, ha="right", va="center",
-            zorder=6)
+    di.fitted_label(ax, gx0 - 1.2, top + ht / 2, s["ylab"], ht)
 
 
 def delay_pointers(ax, x, y, w, pts):
@@ -418,17 +417,22 @@ def main():
         core_map(ax, x + CW - 18.6, y0 + 1.2, s["cores"])
         # readout
         y0 = rows["read"][0]
-        if i == 0:
-            di.population(ax, x + 2.0, y0, CW - 4.0, 6.5)
-        elif i == 1:
-            xe = di.trace_readout(ax, x + 2.0, y0, 16.0, 7.5, stages=1, color=SPECK_D)
+        if i == 0:                                       # ① the output neurons, ② the decoded vector
+            di.population(ax, x + 3.2, y0, CW - 7.6, 6.5)
+            di.badge(ax, x + 1.6, y0 + 3.2, 1)
+            di.badge(ax, x + CW - 2.6, y0 + 3.2, 2)
+            ox = x + 2.0 + 0.5 * (CW - 4.0)
+        else:                                            # ① the traces read, ② what they are mapped to
+            xe = di.trace_readout(ax, x + 3.2, y0, 15.0, 7.5, stages=1, color=SPECK_D)
+            di.badge(ax, x + 1.6, y0 + 3.8, 1)
             di.arr(ax, (xe + 0.8, y0 + 3.8), (xe + 3.4, y0 + 3.8))
-            di.spectrogram(ax, xe + 4.2, y0 + 0.4, CW - (xe + 4.2 - x) - 2.0, 7.0)
-        else:
-            xe = di.trace_readout(ax, x + 2.0, y0, 16.0, 7.5, stages=1, color=SPECK_D)
-            di.arr(ax, (xe + 0.8, y0 + 3.8), (xe + 3.4, y0 + 3.8))
-            di.phoneme_scores(ax, xe + 4.2, y0, CW - (xe + 4.2 - x) - 2.0, 9.0, color=SPECK_D)
-        jots(ax, [(x + 2.0 + f * (CW - 4.0), t) for f, t in s["rj"]], y0 + 10.4)
+            di.badge(ax, xe + 5.0, y0 + 3.8, 2)
+            ox = xe + 6.4
+            if i == 1:
+                di.spectrogram(ax, ox, y0 + 0.4, CW - (ox - x) - 2.0, 7.0)
+            else:
+                di.phoneme_scores(ax, ox, y0, CW - (ox - x) - 2.0, 9.0, color=SPECK_D)
+        di.numbered_notes(ax, [(x + 2.0, s["rj"][0][1]), (ox - 1.0, s["rj"][1][1])], y0 + 10.4)
 
     # ---- the rule
     end = sy + sh
