@@ -1,73 +1,69 @@
 #!/bin/bash
-# How the FINAL audio LSNN runs are doing on Oscar (audio/speck/runs_final20_lsnn.txt, submitted 2026-12-01 by
-# audio/speck/final20_submit.sh; jobs AUDIO_F20_N / AUDIO_F20_G). From anywhere on Oscar:  bash ~/snn-bci/oscar_check.sh
-# The five-word task (AUDIO_FIVE_N / _G):  TAG=five bash ~/snn-bci/oscar_check.sh
-#
-# Per run: state (with time used against the 72 h limit), last epoch, best training r_valid and the epoch it came from,
-# epochs since then (training stops on the full objective after 10 without improvement, so the best epoch can lag
-# r_valid's), and any error. r_valid is a progress signal only: the arm is chosen on validation word ID, computed on the
-# Mac by audio/speck/final20_eval.sh. Earlier rounds' checks: git tag pre-cleanup-2026-12-01.
+# What is running on Oscar for the paper, in priority order, and the one next step. From anywhere on Oscar:
+#   bash ~/snn-bci/oscar_check.sh            (VERBOSE=1: also every ladder run)
+# Stages (2026-12-02):
+#   1. five-word audio LSNN    AUDIO_FIVE_N/_G   scratch/audio_five_<M>/<run>/            (audio/speck/final20_submit.sh)
+#   2. Motor (I) data rebuild  REBUILD_MUA8      snn_datasets/bmi/{indy,loco}/mua_8_group (after the scratch purge)
+#   3. Motor (I) readout refit MOTOR1_REFIT      motor1_refit_soft/                        (chip/motor1_soft_refit.sbatch)
+#   4. component ladders       LADDER_A/_M/_S    held until 1-3 are done                   (ladder/README.md)
+# The final 20-word audio LSNN (AUDIO_F20) is finished: one line. Older checks: git tag pre-cleanup-2026-12-01.
 source "$(dirname "$0")/snnbci_env.sh" >/dev/null 2>&1
-LIST="$(dirname "$0")/audio/speck/runs_final20_lsnn.txt"
-RUNS=($(grep -v '^[[:space:]]*\(#\|$\)' "$LIST" | cut -d'|' -f1 | xargs))
-LIMIT_H=72
-TAG=${TAG:-final20}                       # TAG=five: the five-word task (AUDIO_FIVE_N / AUDIO_FIVE_G)
-J=AUDIO_F20; [ "$TAG" = final20 ] || J=AUDIO_$(echo "$TAG" | tr a-z A-Z)
+H=$SNNBCI_OSCAR_HOME; MD=$SNNBCI_OSCAR_MOTOR_DATA; REPO="$(cd "$(dirname "$0")" && pwd)"
+Q=$(squeue -u "$USER" -h -r -o "%i|%j|%T|%M|%r" 2>/dev/null)
+# array tasks of one job name by state
+qcount() { echo "$Q" | awk -F'|' -v n="$1" '$2 == n {if ($3 == "RUNNING") r++; else if ($5 ~ /[Hh]eld/) h++; else p++}
+                                     END {printf "%d running, %d queued, %d held", r, p, h}'; }
+inq() { echo "$Q" | awk -F'|' -v n="$1" '$2 == n' | grep -q .; }
+NEXT=()
 
-echo "== your jobs"
-squeue -u "$USER" -h -o "%.20i %.12j %.2t %.10M %.10l %R" 2>/dev/null | head -40
-echo
-echo "== final audio LSNN (F20S: WLT + stopping on the full objective; F20RS: + lighter regularization)"
-printf "  %-12s %-22s %-11s %-18s %s\n" run state epoch "best r_valid (ep)" "since best"
-notrun=(); failed=0; stopped=0; finished=0
+# ---- 1. five-word audio LSNN
+echo "== 1. five-word audio LSNN (F20S, 3 seeds per monkey)   N: $(qcount AUDIO_FIVE_N); G: $(qcount AUDIO_FIVE_G)"
+five_done=0
 for m in Neil Gomez; do
-  R=$SNNBCI_OSCAR_HOME/scratch/audio_${TAG}_$m
-  # queue state per array index, one "index state time" line each (a waiting array is one squeue line with a range)
-  Q=$(squeue -u "$USER" -h -r -n "${J}_${m:0:1}" -o "%K %T %M" 2>/dev/null | while read -r task st t; do
-        task=${task%%\%*}; task=${task#[}; task=${task%]}
-        for p in $(echo "$task" | tr ',' ' '); do
-          if [[ $p == *-* ]]; then for k in $(seq "${p%-*}" "${p#*-}"); do echo "$k $st $t"; done; else echo "$p $st $t"; fi
-        done
-      done)
-  echo "$m"
-  for i in "${!RUNS[@]}"; do
-    n=${RUNS[$i]}; d="$R/$n"; log="$d/train.log"
-    if [ -f "$d/done" ]; then
-      state="done"; finished=$((finished + 1))
-      grep -q "early stop" "$log" 2>/dev/null && state="done (early stop)"
-    elif q=$(echo "$Q" | awk -v i="$i" '$1 == i {print tolower($2)", "$3; exit}') && [ -n "$q" ]; then state=$q
-    elif [ -f "$d/best.pt" ]; then state="STOPPED (time limit?)"; stopped=$((stopped + 1))
-    else state="NOT RUN"; notrun+=("$m:$i"); fi
-    ep=$(grep "^epoch" "$log" 2>/dev/null | tail -1 | awk '{print $2}' | cut -d/ -f1)
-    best=$(grep "^epoch" "$log" 2>/dev/null | awk '{for (k = 1; k <= NF; k++) if ($k == "r_valid") print $(k + 1), $2}' \
-           | sort -n | tail -1)
-    bep=$(echo "$best" | awk '{print $2}' | cut -d/ -f1); since=""
-    [ -n "$ep" ] && [ -n "$bep" ] && since=$((ep - bep))
-    err=$(grep -E "Error|Traceback|Killed|CANCELLED|DUE TO TIME" "$log" 2>/dev/null | tail -1 | cut -c1-60)
-    [ -n "$err" ] && failed=$((failed + 1))
-    printf "  %-12s %-22s %-11s %-18s %s%s\n" "$n" "$state" "${ep:--}" \
-        "$( [ -n "$best" ] && echo "$(echo "$best" | awk '{print $1}') ($bep)" || echo -)" "${since:--}" "${err:+   !! $err}"
+  line="  $m:"
+  for s in s1337 s11 s99; do
+    d="$H/scratch/audio_five_$m/F20S_$s"; log="$d/train.log"
+    ep=$(grep -a "^epoch" "$log" 2>/dev/null | tail -1 | awk '{print $2}' | cut -d/ -f1)
+    best=$(grep -a "^epoch" "$log" 2>/dev/null | grep -o "r_valid [0-9.]*" | awk '{print $2}' | sort -n | tail -1)
+    if [ -f "$d/done" ]; then st="done"; five_done=$((five_done + 1)); elif [ -n "$ep" ]; then st="ep $ep"; else st="waiting"; fi
+    err=$(grep -aE "Error|Traceback|Killed|DUE TO TIME" "$log" 2>/dev/null | tail -1 | cut -c1-40)
+    line+="   $s ${st}${best:+ (r $best)}${err:+ !! $err}"
   done
+  echo "$line"
 done
-echo
-echo "== what to do"
-total=$((2 * ${#RUNS[@]}))
-if squeue -u "$USER" -h -n ${J}_N,${J}_G 2>/dev/null | grep -q .; then
-  echo "- Still running ($finished of $total finished). Nothing to do; check back later. An early look on the Mac (your"
-  echo "  own Terminal, for Duo), then scoring here in the session:"
-  echo "    cd ~/Documents/GitHub/snn-bci && $( [ "$TAG" = final20 ] || echo "TAG=$TAG ")FETCH_ONLY=1 bash audio/speck/final20_eval.sh"
-else
-  echo "- Nothing left in the queue ($finished of $total finished). On the Mac, in your own Terminal:"
-  echo "    cd ~/Documents/GitHub/snn-bci && $( [ "$TAG" = final20 ] || echo "TAG=$TAG ")FETCH_ONLY=1 bash audio/speck/final20_eval.sh"
-  echo "  then score (PARTIAL=1 includes runs stopped by the time limit; their best.pt is kept):"
-  echo "    $( [ "$TAG" = final20 ] || echo "TAG=$TAG ")PARTIAL=1 FETCH=0 bash audio/speck/final20_eval.sh"
+[ "$five_done" -eq 6 ] && NEXT+=("Mac (your Terminal): cd ~/Documents/GitHub/snn-bci && TAG=five FETCH_ONLY=1 bash audio/speck/final20_eval.sh")
+
+# ---- 2. Motor (I) data rebuild
+n_ok=0; n_tot=0
+while read -r subj S k; do
+  n_tot=$((n_tot + 1)); [ -n "$(ls "$MD/snn_datasets/bmi/$subj/mua_8_group/$S/train" 2>/dev/null)" ] && n_ok=$((n_ok + 1))
+done < <(grep -v '^#' "$REPO/motor/speck_l1_factors_val_soft.txt" | awk '$1 == "indy" || $1 == "loco"')
+fails=$(grep -lE "Error|Traceback" "$REPO"/motor/logs/REBUILD_MUA8_*.out 2>/dev/null | wc -l | xargs)
+echo "== 2. Motor (I) data rebuild: $n_ok of $n_tot sessions have training data   $(qcount REBUILD_MUA8)$([ "${fails:-0}" != 0 ] && echo ", $fails logs with errors")"
+[ "${fails:-0}" != 0 ] && echo "   first error: $(grep -hE "Error" "$REPO"/motor/logs/REBUILD_MUA8_*.out | head -1 | cut -c1-100)"
+
+# ---- 3. Motor (I) readout refit
+n_fit=$(ls "$MD"/motor1_refit_soft/*_readout.npz 2>/dev/null | wc -l | xargs)
+echo "== 3. Motor (I) readout refit: $n_fit of $n_tot sessions fitted   $(qcount MOTOR1_REFIT)"
+if [ "$n_ok" -eq "$n_tot" ] && [ "$n_fit" -lt "$n_tot" ] && ! inq MOTOR1_REFIT; then
+  NEXT+=("Oscar: cd ~/snn-bci && sbatch chip/motor1_soft_refit.sbatch      (the data is rebuilt)")
 fi
-[ "$stopped" -gt 0 ] && echo "- $stopped run(s) stopped without 'done' (the ${LIMIT_H} h limit, unless '!!' says otherwise): best.pt is kept."
-for m in Neil Gomez; do
-  idx=$(for x in "${notrun[@]}"; do [ "${x%%:*}" = "$m" ] && echo "${x#*:}"; done | paste -sd, -)
-  [ -z "$idx" ] && continue
-  echo "- $m: run(s) $idx never started or failed at once (see '!!'). After fixing the cause:"
-  echo "    cd ~/snn-bci && TAG=$TAG ARRAY=$idx MONKEYS=$m bash audio/speck/final20_submit.sh"
-done
-[ "$failed" -gt 0 ] && echo "- $failed run(s) show an error line ('!!'): see audio/speck/logs/AUDIO_FINAL_<job>_<task>.out"
+[ "$n_fit" -eq "$n_tot" ] && [ "$n_tot" -gt 0 ] && \
+  NEXT+=("Mac (your Terminal): rsync -a $SNNBCI_OSCAR_USER@ssh.ccv.brown.edu:$MD/motor1_refit_soft/ ~/Downloads/final_results/motor1_refit_soft/")
+
+# ---- 4. ladders
+echo "== 4. ladders (held until 1-3 are done)   audio: $(qcount LADDER_A); motor: $(qcount LADDER_M); speech: $(qcount LADDER_S)"
+if [ "$n_ok" -eq "$n_tot" ] && [ "$five_done" -eq 6 ] && echo "$Q" | grep -q "LADDER.*[Hh]eld"; then
+  NEXT+=("Oscar: release the ladders: scontrol release \$(squeue -u \$USER -h -n LADDER_A,LADDER_M,LADDER_S -o %A | sort -u | xargs)")
+fi
+[ "${VERBOSE:-0}" = 1 ] && bash "$REPO/ladder/ladder_check.sh"
+
+# ---- finished
+f20=$(ls -d "$H"/scratch/audio_final20_{Neil,Gomez}/*/done 2>/dev/null | wc -l | xargs)
+echo "== done: final 20-word audio LSNN, $f20 of 12 finished"
+[ "$f20" -eq 12 ] && NEXT+=("Mac (your Terminal), once: cd ~/Documents/GitHub/snn-bci && FETCH_ONLY=1 bash audio/speck/final20_eval.sh   (Neil F20S s99's final checkpoint)")
+
+echo
+echo "== next"
+if [ ${#NEXT[@]} -eq 0 ]; then echo "- nothing: check back later"; else for n in "${NEXT[@]}"; do echo "- $n"; done; fi
 exit 0
