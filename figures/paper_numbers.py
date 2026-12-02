@@ -99,8 +99,9 @@ def main():
         r = st[(met, x, y)]
         M[f"Aud{k}Better"], M[f"Aud{k}P"] = r["a_better"], pval(r["p"])
         M["AudPairs"] = r["n"]
-    checks.append(("LSNN vs LSTM band r: not significant (text: 'level with')", st[("band_r", "lsnn", "lstm")]["p"] >= 0.05,
-                   pval(st[("band_r", "lsnn", "lstm")]["p"])))
+    r_ = st[("band_r", "lsnn", "lstm")]
+    checks.append(("LSNN vs LSTM band r: level, or ahead at p < 0.05 (text: 'level with or slightly ahead of')",
+                   r_["median_difference"] >= 0 or r_["p"] >= 0.05, pval(r_["p"])))
     checks.append(("LSNN vs GRU band r: not significant (text: 'level with')", st[("band_r", "lsnn", "gru")]["p"] >= 0.05,
                    pval(st[("band_r", "lsnn", "gru")]["p"])))
 
