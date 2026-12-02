@@ -36,7 +36,6 @@ def numbered_notes(ax, items, y, size=5.1):
 def fitted_label(ax, x, yc, s, h, size=4.6):
     """A rotated (vertical) axis label centred at (x, yc), right-aligned to x, its length capped at h (mm): the font
     shrinks until it fits."""
-    s = s.replace(" ", "\n", 1)                       # "96 channels" -> two short lines, larger at the same length
     tx = ax.text(x, yc, s, fontsize=size, color=INK, rotation=90, ha="right", va="center", zorder=6,
                  linespacing=1.0)
     r = ax.figure.canvas.get_renderer()

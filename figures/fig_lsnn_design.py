@@ -108,15 +108,15 @@ def input_panel(ax, x, y0, c, i):
     its input per day shows two days side by side, each with its own factor above it (audio: a scale s, each day's
     spread; speech: a learned gain g), and the time axis broken between them."""
     gx0, gx1 = x + 5.0, x + CW - 2.5                   # the panel, right of the rotated line label
-    top, ht = y0 + 2.2, 6.2
+    top, ht = y0 + 2.2, 8.3                            # 8 lines: the axis label fits on one line
     blocks = [(gx0, gx1)] if not c["days"] else [(gx0, (gx0 + gx1) / 2 - 0.7), ((gx0 + gx1) / 2 + 0.7, gx1)]
     for k, (a, b) in enumerate(blocks):
         nx = int(round(34 * (b - a) / 28.0))
         if c["inp"] == "graded":
-            graded_cells(ax, a, top, b - a, ht, seed=20 + i + 7 * k, nx=nx)
+            graded_cells(ax, a, top, b - a, ht, seed=20 + i + 7 * k, nx=nx, ny=8)
         else:
             raster(ax, a, top, b - a, ht, 0.062 if c["inp"] == "binary" else 0.10, seed=10 + i + 7 * k, color=LSNN,
-                   nx=nx)
+                   nx=nx, ny=8)
         if c["days"]:
             word, sym = c["days"]
             txt(ax, (a + b) / 2, top - 0.35, rf"day {k + 1} · {word} $\mathregular{{{sym}_{k + 1}}}$", size=4.7,
@@ -197,7 +197,7 @@ def main():
     sy = 1.0
     cy, ch = sy + 1.5, 22.0
     rows, y = {}, cy + ch + 11.0
-    for k, h in (("in", 12.5), ("net", 17.0), ("mem", 9.0), ("read", 12.5), ("train", 15.5)):
+    for k, h in (("in", 14.6), ("net", 17.0), ("mem", 9.0), ("read", 12.5), ("train", 15.5)):
         rows[k] = (y, h)
         y += h + 1.6
     sh = y + 0.4 - sy

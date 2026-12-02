@@ -143,11 +143,11 @@ def input_axes(ax, x, y0, s, i):
     """The input as a panel with axes: lines (y, rotated label) against time (x, one step bracketed). Speech shows two
     days, each with its learned gain above it, and the time axis broken between them."""
     gx0, gx1 = x + 5.0, x + CW - 2.5
-    top, ht = y0 + 2.2, 6.0
+    top, ht = y0 + 2.2, 8.1                            # 8 lines: the axis label fits on one line
     days = s.get("days")
     blocks = [(gx0, gx1)] if not days else [(gx0, (gx0 + gx1) / 2 - 0.7), ((gx0 + gx1) / 2 + 0.7, gx1)]
     for k, (a, b) in enumerate(blocks):
-        raster(ax, a, top, b - a, ht, s["frac"], seed=10 + i + 7 * k, nx=int(round(34 * (b - a) / 28.0)))
+        raster(ax, a, top, b - a, ht, s["frac"], seed=10 + i + 7 * k, nx=int(round(34 * (b - a) / 28.0)), ny=8)
         if days:
             txt(ax, (a + b) / 2, top - 0.35, rf"day {k + 1} · gain $\mathregular{{g_{k + 1}}}$", size=4.7,
                 color=SPECK_D, ha="center", va="bottom")
@@ -307,7 +307,7 @@ SPECK_COLS = [
          rj=[(0.0, "36 output neurons"), (0.5, "a population vector per axis")],
          cal="× 0.5 to 1", cal2="Jenkins × 1 to 1.5", cal3="readout refit:\nJenkins", extra=(3, "one network per session")),
     dict(btitle="48 channels × 9 delays = 432", bars=[(48, 9, C1, "")],
-         frac=0.10, ylab="96 channels", step="4 ms step",
+         frac=0.10, ylab="48 channels", step="4 ms step",
          taps=[0.32, 0.16, 0.08, 0.04, 0, -0.04, -0.08, -0.16, -0.32], shade=None, traces=None, ahead=0.32,
          ptrs=[(-0.32, "−320 ms", "left"), (0.32, "+320 ms", "right")], skip=(),
          nets=[([128, 256, 256], C1)], n_in=[432],
@@ -379,7 +379,7 @@ def main():
 
     sy = 1.0
     rows, y = {}, sy + 9.0
-    for k, h in (("enc", 12.0), ("bud", 10.0), ("mem", 11.0), ("chip", 21.5), ("read", 13.0)):
+    for k, h in (("enc", 14.1), ("bud", 10.0), ("mem", 11.0), ("chip", 21.5), ("read", 13.0)):
         rows[k] = (y, h)
         y += h + 1.6
     sh = y + 0.4 - sy
