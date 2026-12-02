@@ -8,7 +8,6 @@ import random
 import numpy as np
 from scipy import stats
 from scipy.stats import shapiro, ttest_rel, wilcoxon
-import tensorflow as tf
 import matplotlib.ticker as ticker
 
 def flatten_list(lst):
@@ -21,6 +20,7 @@ def seed_tensorflow(seed=42):
     """
     Set seed for reproducibility.
     """
+    import tensorflow as tf    # here, so the data steps can import this module without TensorFlow
     random.seed(seed)
     np.random.seed(seed)
     tf.random.set_seed(seed)
