@@ -20,7 +20,7 @@ finished (no 'done' marker) are scored from their best checkpoint so far and fla
 
     -> ladder/results/ladder_scores.csv     one row per run x unit (session, utterance or the speech test set)
        ladder/results/ladder_summary.csv    per task x design x rung: median fidelity, share lost, n
-       figures/figures/fig_ladder.{pdf,png} one panel per design; per removed component a bar per task (kept / lost)
+       figures/figures/fig_ladder.{pdf,png} one panel per design; per removed component (by mean loss) a bar per task (kept / lost)
 """
 import argparse
 import os
@@ -203,34 +203,36 @@ def summarize(S):
 
 
 def figure(g, out):
-    """Vertical bars, one per task within each removed component: the filled bar is the fidelity kept (% of the full
-    recipe's); the dashed outline above it, up to 100%, is what was lost."""
+    """Vertical bars, one per task within each removed component (sorted by mean loss over the tasks): the solid bar is
+    the fidelity kept (% of the full recipe's); the hatched, lighter part above it, up to 100%, is what was lost (drawn
+    as the deletions of Supplementary Figure S4). Task colours as in Figure 1 (figures/fig_tasks.py)."""
     import matplotlib.pyplot as plt
     import style
     style.apply()
-    colors = {"motor": "#8DB4E2", "audio": "#B7A3DA", "speech": "#EC9AA6"}          # pastel blue, purple, light crimson
-    edges = {"motor": "#4F7FB5", "audio": "#7E66AE", "speech": "#C2566A"}
+    plt.rcParams["hatch.linewidth"] = 0.6
+    colors = {"motor": "#332288", "audio": "#117733", "speech": "#AA4499"}         # fig_tasks.COL
     n = {d: len(RUNGS[d]) - 1 for d in RUNGS}
     fig, axes = plt.subplots(1, 2, figsize=(7.2, 2.9), sharey=True,
                              gridspec_kw=dict(width_ratios=[n["lsnn"] + 0.4, n["speck"] + 0.4], wspace=0.08))
     w = 0.26
     for ax, design, title in zip(axes, ("lsnn", "speck"), ("LSNN", "Speck SNN")):
-        rungs = [r for r in RUNGS[design] if r != "full"]
+        G = g[(g.design == design) & (g.rung != "full")]
+        rungs = list(G.groupby("rung").share_lost.mean().sort_values().index)       # least to greatest mean loss
         x = np.arange(len(rungs))
         for k, task in enumerate(TASKS):
-            for xx, r in zip(x + (k - 1) * w, rungs):
-                row = g[(g.design == design) & (g.task == task) & (g.rung == r)]
+            for i, r in enumerate(rungs):
+                row = G[(G.task == task) & (G.rung == r)]
                 if not len(row):
                     continue
+                xx = x[i] + (k - 1) * w
                 kept = 100 * (1 - row.share_lost.iloc[0])
-                ax.bar(xx, kept, width=w * 0.9, color=colors[task], edgecolor=edges[task], linewidth=0.6,
-                       label=TASK_LABEL[task] if xx == x[0] + (k - 1) * w else None)
+                ax.bar(xx, kept, width=w * 0.92, color=colors[task], edgecolor="white", linewidth=0.4,
+                       label=TASK_LABEL[task] if i == 0 else None)
                 lost = 100 - kept
                 if lost >= 0.5:
-                    ax.bar(xx, lost, bottom=kept, width=w * 0.9, fill=False, edgecolor=edges[task], linewidth=0.6,
-                           linestyle=(0, (2.2, 1.6)))
-                    ax.text(xx, 101.5, f"\u2212{lost:.0f}", ha="center", va="bottom", fontsize=5.6, color=edges[task])
-        ax.axhline(100, color="#999999", lw=0.5, zorder=0)
+                    ax.bar(xx, lost, bottom=kept, width=w * 0.92, color=colors[task], alpha=0.45, hatch="////",
+                           edgecolor="white", linewidth=0.4)
+                    ax.text(xx, 101.5, f"\u2212{lost:.0f}", ha="center", va="bottom", fontsize=5.6, color=colors[task])
         ax.set_xticks(x)
         ax.set_xticklabels([TICK[r] for r in rungs], fontsize=7)
         ax.set_xlim(-0.6, len(rungs) - 0.4)
@@ -243,7 +245,10 @@ def figure(g, out):
     axes[0].set_yticks([0, 25, 50, 75, 100])
     axes[0].set_ylabel("fidelity kept (% of full recipe)", fontsize=7.5)
     axes[0].tick_params(axis="y", labelsize=7)
-    axes[0].legend(fontsize=7, frameon=False, ncol=3, loc="lower right", bbox_to_anchor=(1.0, 1.0),
+    h, l = axes[0].get_legend_handles_labels()
+    h.append(plt.Rectangle((0, 0), 1, 1, color="#777777", alpha=0.45, hatch="////", ec="white", lw=0.4))
+    l.append("lost")
+    axes[0].legend(h, l, fontsize=7, frameon=False, ncol=4, loc="lower right", bbox_to_anchor=(1.0, 1.0),
                    borderaxespad=0.2, handlelength=1.2, columnspacing=1.2)
     out.parent.mkdir(parents=True, exist_ok=True)
     for ext in ("pdf", "png"):
