@@ -17,14 +17,14 @@ RAPL counters are root-only on recent Linux kernels: run with sudo, or once per 
     sudo chmod a+r /sys/class/powercap/intel-rapl/intel-rapl:*/energy_uj
 
 What each decoder is (sizes as trained):
-    motor  indy/loco: 96 channels, an output every 4 ms; jenkins: 192 channels
+    motor  Motor (I) and (II) (monkey J's M1 array): 96 channels, an output every 4 ms
         kf (steady-state gain) / kf_full (the gain recomputed every step, as spike_bmi's predict()), wf (15 taps),
         lstm (200 units, 5-step window), qrnn (400 units, window 5), lsnn (2 x 256), speck_host (host buffer + readout)
     audio  96 channels, an output every 40 ms, 17-frame windows (8 past, centre, 8 ahead)
         kf, kf_full, wf, wiener_cascade (wf + a cubic per band), dense_nn (1024), simple_rnn / gru / lstm (1024, over
-        the window), lsnn (2 x 256, the window from rest), speck_host
+        the window), lsnn (2 x 256, streaming real 4 ms spikes, 10 steps per output), speck_host (48 channels x 9 delays, 4 ms)
     speech 256 features per 20 ms bin, an output every 80 ms (4 bins)
-        kalman (41 states), wiener (8 bins), gru / lstm (1024, stepping every bin), paper_rnn (5 x 1024 GRU on a
+        kalman (41 states), wiener (32 bins, 640 ms), gru / lstm (1024, stepping every bin), paper_rnn (5 x 1024 GRU on a
         32-bin window, stride 4), lsnn (2 x 1024 recurrent, readout of both layers), speck_host
 """
 
@@ -175,12 +175,9 @@ SPEECH_SPECK = {'R1': {}, 'R2': {'n_ch': 256, 'delays': (0,)}, 'R3': {'n_ch': 25
 
 
 def plan():
-    audio_speck = {'input.channels': list(range(48)), 'input.delays': [0, 2, 4, 5, 7, 9, 11, 12, 14, 16],
-                   'input.input_scale': [1.0] * 48}
     fine_lsnn = {'input.encoding': 'fine', 'input.substeps': 10, 'input.binarize': False}
     fine_speck = {'input.encoding': 'fine', 'input.channels': list(range(48)), 'input.delays': [0, 4, 6, 7, 8, 9, 10, 12, 16],
                   'input.input_scale': [1.0] * 48, 'readout.stages': 1}
-    hkm_speck = {'n_channels': 192, 'input.delays': [0, 25], 'readout.neutral': 0.5}
     return {
         'motor': {
             'interval_ms': 4,
@@ -189,14 +186,6 @@ def plan():
             'qrnn': lambda: windowed(QRNN(96, 400), nn.Linear(400, 2), 5, 96),
             'lsnn': lambda: snn('motor_lsnn.yaml', 1, **{'readout.bias_init': 0.5})[0],
             'speck_host': lambda: speck_host('motor_speck.yaml', 1, **{'readout.neutral': 0.5}),
-        },
-        'motor_jenkins': {
-            'interval_ms': 4,
-            'kf': lambda: kf(6, 192), 'kf_full': lambda: kf(6, 192, full=True), 'wf': lambda: wf(15 * 192, 2),
-            'lstm': lambda: windowed(nn.LSTM(192, 200, batch_first=True), nn.Linear(200, 2), 5, 192),
-            'qrnn': lambda: windowed(QRNN(192, 400), nn.Linear(400, 2), 5, 192),
-            'lsnn': lambda: snn('motor_lsnn.yaml', 1, **{'n_channels': 192, 'readout.bias_init': 0.5})[0],
-            'speck_host': lambda: speck_host('motor_speck.yaml', 1, **hkm_speck),
         },
         'audio': {
             'interval_ms': 40,
@@ -207,22 +196,20 @@ def plan():
             'simple_rnn': lambda: windowed(nn.RNN(96, 1024, batch_first=True), nn.Linear(1024, 128), 17, 96),
             'gru': lambda: windowed(nn.GRU(96, 1024, batch_first=True), nn.Linear(1024, 128), 17, 96),
             'lstm': lambda: windowed(nn.LSTM(96, 1024, batch_first=True), nn.Linear(1024, 128), 17, 96),
-            'lsnn': lambda: snn('audio_lsnn.yaml', 17)[0],              # each window from rest: 17 steps per output
-            'speck_host': lambda: speck_host('audio_speck.yaml', 1, **audio_speck),
-            # 2026-11-23, the paper's audio decoders: real 4 ms spikes (audio/speck/rounds/runs_fine_timing.txt)
-            'lsnn4': lambda: snn('audio_lsnn.yaml', 1, **fine_lsnn)[0],    # streaming, 10 model steps per output
-            'speck_host4': lambda: speck_host('audio_speck.yaml', 1, **fine_speck),
+            # the paper's audio LSNN and Speck SNN read real 4 ms spikes: streaming, 10 model steps per output
+            'lsnn': lambda: snn('audio_lsnn.yaml', 1, **fine_lsnn)[0],
+            'speck_host': lambda: speck_host('audio_speck.yaml', 1, **fine_speck),
         },
         'speech': {
             'interval_ms': 80,
             'kalman': lambda: kalman_speech(),
-            'wiener': lambda: wf(8 * 256, 41),
+            'wiener': lambda: wf(32 * 256, 41),                # the last 640 ms (32 bins) -> 41 scores
             'gru': lambda: streaming_rnn(nn.GRU(256, 1024, batch_first=True), nn.Linear(1024, 41), 4, 256),
             'lstm': lambda: streaming_rnn(nn.LSTM(256, 1024, batch_first=True), nn.Linear(1024, 41), 4, 256),
             'paper_rnn': lambda: streaming_rnn(nn.GRU(256 * 32, 1024, 5, batch_first=True), nn.Linear(1024, 41), 1,
                                                256 * 32),
             'lsnn': lambda: snn('speech_lsnn.yaml', 4)[0],
-            'speck_host': lambda: speech_speck_host(**SPEECH_SPECK[os.environ.get('SPEECH_SPECK', 'R1')]),
+            'speck_host': lambda: speech_speck_host(**SPEECH_SPECK[os.environ.get('SPEECH_SPECK', 'V2C')]),
         },
     }
 
