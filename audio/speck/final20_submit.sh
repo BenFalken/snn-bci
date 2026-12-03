@@ -10,7 +10,7 @@ source "$(cd "$(dirname "$0")" && pwd)/../../snnbci_env.sh"
 set -eo pipefail
 [ -n "$TAG" ] || { echo "set TAG explicitly: TAG=final20 (the final 20-word runs, already trained) or TAG=five COH=FIVEWORD_DAYNORM"; exit 1; }
 [ "$TAG" = final20 ] && [ -z "$ARRAY" ] && { echo "TAG=final20 resubmits the FINAL runs: also set ARRAY (e.g. ARRAY=2 MONKEYS=Neil)"; exit 1; }
-COH=${COH:-ALLWORDS_VOCAB20_DAYNORM}   # TAG=five COH=FIVEWORD_DAYNORM: the reference study's five-word task
+COH=${COH:-$([ "${TAG:-final20}" = five ] && echo FIVEWORD_DAYNORM || echo ALLWORDS_VOCAB20_DAYNORM)}   # TAG=five COH=FIVEWORD_DAYNORM: the reference study's five-word task
 J=AUDIO_F20; [ "$TAG" = final20 ] || J=AUDIO_$(echo "$TAG" | tr a-z A-Z)   # job names: AUDIO_F20_N (oscar_check.sh), AUDIO_FIVE_N
 mkdir -p audio/speck/logs
 L=audio/speck/runs_final20_lsnn.txt
