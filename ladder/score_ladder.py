@@ -127,6 +127,9 @@ def score_audio(fetched, jobs):
     with ThreadPoolExecutor(jobs) as ex:
         preds = dict(zip(names, ex.map(lambda n: audio_preds(fetched, n, pipeline, cache), names)))
     ci.COH["Neil"] = ci.cohort("Neil", "test")
+    # the utterances the paper scores (figures/data/audio_fidelity.csv drops one that runs past the test windows' end)
+    fid = pd.read_csv(ROOT / "figures" / "data" / "audio_fidelity.csv")
+    scored = set(fid[(fid.monkey == "Neil") & (fid.decoder == "lsnn")].utterance)
     rows = []
     for name, p in preds.items():
         if p is None:
@@ -134,6 +137,8 @@ def score_audio(fetched, jobs):
         design, rung, seed = split_name(name)
         partial = not (fetched / "scratch" / "ladder_audio" / name / "done").is_file()
         for u in ci.score(("Neil", name, seed, str(p))):
+            if u["utterance"] not in scored:
+                continue
             rows += [dict(task="audio", design=design, rung=rung, seed=seed, unit=u["utterance"], metric="band_r",
                           value=u["band_r"], fidelity=u["band_r"], partial=partial),
                      dict(task="audio", design=design, rung=rung, seed=seed, unit=u["utterance"], metric="word_id",
@@ -200,7 +205,8 @@ def figure(g, out):
     import style
     style.apply()
     colors = {"motor": "#0072B2", "audio": "#009E73", "speech": "#CC79A7"}
-    fig, axes = plt.subplots(1, 2, figsize=(7.2, 3.0), gridspec_kw=dict(width_ratios=[6, 3.4], wspace=0.55))
+    fig, axes = plt.subplots(1, 2, figsize=(7.2, 3.0), sharex=True,      # one scale, so the panels compare
+                             gridspec_kw=dict(width_ratios=[1, 1], wspace=0.75))
     for ax, design, title in zip(axes, ("lsnn", "speck"), ("LSNN", "Speck SNN")):
         rungs = [r for r in RUNGS[design] if r != "full"]
         y = np.arange(len(rungs))
@@ -211,8 +217,9 @@ def figure(g, out):
             ax.barh(y + (k - 1) * w, v, height=w, color=colors[task], label=TASK_LABEL[task])
             for yy, vv in zip(y + (k - 1) * w, v):
                 if np.isfinite(vv):
-                    ax.text(vv + (1 if vv >= 0 else -1), yy, f"{vv:.0f}", va="center", fontsize=6,
-                            ha="left" if vv >= 0 else "right", color="#444444")
+                    vv = 0.0 if round(vv) == 0 else vv               # no "-0"
+                    ax.text(max(vv, 0) + 1, yy, f"{vv:.0f}", va="center", fontsize=6, ha="left",
+                            color="#444444")                          # small gains: label right of zero
         ax.axvline(0, color="#1a1a1a", lw=0.6)
         ax.set_yticks(y)
         ax.set_yticklabels([RUNG_LABEL[r] for r in rungs], fontsize=7.5)
