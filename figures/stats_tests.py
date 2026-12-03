@@ -84,8 +84,8 @@ def main():
         p = res.get("p")
         ptxt = "--" if p is None else ("$<10^{-%d}$" % int(np.floor(-np.log10(p))) if p < 1e-3 else f"{p:.3f}")
         name = LABEL[b] if a == b + "_lm" else f"{LABEL[a]} vs {LABEL[b]}"     # the 5-gram's gain: one decoder
-        rows.append((exp, metric, a, b, f"{name} & {res['median_difference']:+.3f} & "
-                                        f"{res['a_better']} of {len(d)} & {ptxt} \\\\"))
+        diff = f"{res['median_difference']:+.3f}".replace("-", "$-$")
+        rows.append((exp, metric, a, b, f"{name} & {diff} & {res['a_better']} of {len(d)} & {ptxt} \\\\"))
         print(f"{exp:7s} {a:>6s} vs {b:<12s} n={len(d):3d}  median diff {res['median_difference']:+.4f}  "
               f"better {res['a_better']:3d}/{len(d)}  p={p if p is not None else '--'}")
     json.dump(out, open(HERE / "data" / "stats_tests.json", "w"), indent=1)
