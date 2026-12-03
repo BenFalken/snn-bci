@@ -38,7 +38,7 @@ step fig_results.py
 step fig_audio_intel.py
 step fig_calibration.py
 step paper_numbers.py --out "$PAPER/paper_numbers.tex"
-cp data/stats_tests.tex "$PAPER/stats_tests.tex"
+cp data/stats_motor.tex data/stats_audio.tex data/stats_speech.tex "$PAPER/"
 for f in fig_results_fidelity fig_results_latency fig_results_energy fig_audio_intel fig_calibration; do
   cp "figures/$f.pdf" "$PAPER/figures/$f.pdf"
 done

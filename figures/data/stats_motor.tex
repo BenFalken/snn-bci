@@ -1,0 +1,12 @@
+\multicolumn{4}{@{}l}{\emph{Motor (I), velocity correlation, 45 sessions}} \\
+LSNN vs QRNN & +0.032 & 41 of 45 & $<10^{-8}$ \\
+LSNN vs LSTM & +0.054 & 44 of 45 & $<10^{-12}$ \\
+LSNN vs autoencoder GRU & +0.023 & 38 of 45 & $<10^{-6}$ \\
+Speck SNN (chip) vs LSTM & +0.010 & 30 of 45 & 0.009 \\
+Speck SNN (chip) vs Wiener filter & +0.104 & 43 of 45 & $<10^{-8}$ \\
+Speck SNN (chip) vs Kalman filter & +0.142 & 43 of 45 & $<10^{-12}$ \\
+\midrule
+\multicolumn{4}{@{}l}{\emph{Motor (II), velocity correlation, 4 sessions (too few for a test)}} \\
+LSNN vs QRNN & +0.045 & 4 of 4 & -- \\
+Speck SNN (chip) vs LSTM & +0.029 & 4 of 4 & -- \\
+Speck SNN (chip) vs QRNN & +0.013 & 4 of 4 & -- \\

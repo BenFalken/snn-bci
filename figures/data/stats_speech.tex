@@ -1,0 +1,12 @@
+\multicolumn{4}{@{}l}{\emph{Phoneme error, greedy decoding, 600 sentences}} \\
+LSNN vs paper's RNN & -0.050 & 122 of 600 & $<10^{-33}$ \\
+LSNN vs LSTM & -0.034 & 153 of 600 & $<10^{-20}$ \\
+\midrule
+\multicolumn{4}{@{}l}{\emph{Phoneme error, both decoders with the 5-gram}} \\
+LSNN vs paper's RNN & -0.027 & 155 of 600 & $<10^{-15}$ \\
+LSNN vs LSTM & +0.000 & 173 of 600 & $<10^{-7}$ \\
+Speck SNN (chip) vs Kalman filter & +0.200 & 536 of 600 & $<10^{-87}$ \\
+\midrule
+\multicolumn{4}{@{}l}{\emph{The 5-gram's gain (with it vs without it)}} \\
+LSNN & +0.029 & 397 of 600 & $<10^{-26}$ \\
+Speck SNN (chip) & +0.090 & 485 of 600 & $<10^{-63}$ \\
