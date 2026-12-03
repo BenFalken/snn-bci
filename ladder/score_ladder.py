@@ -20,7 +20,7 @@ finished (no 'done' marker) are scored from their best checkpoint so far and fla
 
     -> ladder/results/ladder_scores.csv     one row per run x unit (session, utterance or the speech test set)
        ladder/results/ladder_summary.csv    per task x design x rung: median fidelity, share lost, n
-       figures/figures/fig_ladder.{pdf,png} one panel per design; rows the rungs, a bar per task (share lost)
+       figures/figures/fig_ladder.{pdf,png} one panel per design; per removed component a bar per task (kept / lost)
 """
 import argparse
 import os
@@ -42,6 +42,8 @@ RUNGS = {"lsnn": ["full", "norec", "noadapt", "nosyn", "hard", "lastread"], "spe
 RUNG_LABEL = {"full": "full recipe", "norec": "no recurrence", "noadapt": "no adaptation",
               "nosyn": "no synaptic filters", "hard": "hard reset", "lastread": "last layer read only",
               "nodelay": "no input delays"}
+TICK = {"norec": "no\nrecurrence", "noadapt": "no\nadaptation", "nosyn": "no synaptic\nfilters",
+        "hard": "hard\nreset", "lastread": "last layer\nread only", "nodelay": "no input\ndelays"}
 TASKS = ["motor", "audio", "speech"]
 TASK_LABEL = {"motor": "Motor (I)", "audio": "Audio", "speech": "Speech"}
 
@@ -201,33 +203,48 @@ def summarize(S):
 
 
 def figure(g, out):
+    """Vertical bars, one per task within each removed component: the filled bar is the fidelity kept (% of the full
+    recipe's); the dashed outline above it, up to 100%, is what was lost."""
     import matplotlib.pyplot as plt
     import style
     style.apply()
-    colors = {"motor": "#0072B2", "audio": "#009E73", "speech": "#CC79A7"}
-    fig, axes = plt.subplots(1, 2, figsize=(7.2, 3.0), sharex=True,      # one scale, so the panels compare
-                             gridspec_kw=dict(width_ratios=[1, 1], wspace=0.75))
+    colors = {"motor": "#8DB4E2", "audio": "#B7A3DA", "speech": "#EC9AA6"}          # pastel blue, purple, light crimson
+    edges = {"motor": "#4F7FB5", "audio": "#7E66AE", "speech": "#C2566A"}
+    n = {d: len(RUNGS[d]) - 1 for d in RUNGS}
+    fig, axes = plt.subplots(1, 2, figsize=(7.2, 2.9), sharey=True,
+                             gridspec_kw=dict(width_ratios=[n["lsnn"] + 0.4, n["speck"] + 0.4], wspace=0.08))
+    w = 0.26
     for ax, design, title in zip(axes, ("lsnn", "speck"), ("LSNN", "Speck SNN")):
         rungs = [r for r in RUNGS[design] if r != "full"]
-        y = np.arange(len(rungs))
-        w = 0.8 / len(TASKS)
+        x = np.arange(len(rungs))
         for k, task in enumerate(TASKS):
-            v = [g[(g.design == design) & (g.task == task) & (g.rung == r)].share_lost for r in rungs]
-            v = np.array([x.iloc[0] * 100 if len(x) else np.nan for x in v])
-            ax.barh(y + (k - 1) * w, v, height=w, color=colors[task], label=TASK_LABEL[task])
-            for yy, vv in zip(y + (k - 1) * w, v):
-                if np.isfinite(vv):
-                    vv = 0.0 if round(vv) == 0 else vv               # no "-0"
-                    ax.text(max(vv, 0) + 1, yy, f"{vv:.0f}", va="center", fontsize=6, ha="left",
-                            color="#444444")                          # small gains: label right of zero
-        ax.axvline(0, color="#1a1a1a", lw=0.6)
-        ax.set_yticks(y)
-        ax.set_yticklabels([RUNG_LABEL[r] for r in rungs], fontsize=7.5)
-        ax.invert_yaxis()
-        ax.set_xlabel("fidelity lost against the full recipe (%)", fontsize=7.5)
+            for xx, r in zip(x + (k - 1) * w, rungs):
+                row = g[(g.design == design) & (g.task == task) & (g.rung == r)]
+                if not len(row):
+                    continue
+                kept = 100 * (1 - row.share_lost.iloc[0])
+                ax.bar(xx, kept, width=w * 0.9, color=colors[task], edgecolor=edges[task], linewidth=0.6,
+                       label=TASK_LABEL[task] if xx == x[0] + (k - 1) * w else None)
+                lost = 100 - kept
+                if lost >= 0.5:
+                    ax.bar(xx, lost, bottom=kept, width=w * 0.9, fill=False, edgecolor=edges[task], linewidth=0.6,
+                           linestyle=(0, (2.2, 1.6)))
+                    ax.text(xx, 101.5, f"\u2212{lost:.0f}", ha="center", va="bottom", fontsize=5.6, color=edges[task])
+        ax.axhline(100, color="#999999", lw=0.5, zorder=0)
+        ax.set_xticks(x)
+        ax.set_xticklabels([TICK[r] for r in rungs], fontsize=7)
+        ax.set_xlim(-0.6, len(rungs) - 0.4)
         ax.set_title(title, fontsize=9, fontweight="bold", loc="left")
-        ax.tick_params(axis="x", labelsize=7)
-    axes[0].legend(fontsize=7, frameon=False, loc="lower right")
+        ax.tick_params(axis="x", length=0)
+        ax.spines[["top", "right"]].set_visible(False)
+    axes[1].spines["left"].set_visible(False)
+    axes[1].tick_params(axis="y", length=0)
+    axes[0].set_ylim(0, 112)
+    axes[0].set_yticks([0, 25, 50, 75, 100])
+    axes[0].set_ylabel("fidelity kept (% of full recipe)", fontsize=7.5)
+    axes[0].tick_params(axis="y", labelsize=7)
+    axes[0].legend(fontsize=7, frameon=False, ncol=3, loc="lower right", bbox_to_anchor=(1.0, 1.0),
+                   borderaxespad=0.2, handlelength=1.2, columnspacing=1.2)
     out.parent.mkdir(parents=True, exist_ok=True)
     for ext in ("pdf", "png"):
         fig.savefig(out.with_suffix(f".{ext}"), bbox_inches="tight", dpi=300)
