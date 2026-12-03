@@ -92,7 +92,7 @@ def alif_grid(ax, x, y, w, h, n=10, frac=0.9, seed=1):
                             fc="white" if k in plain else LSNN, ec=PLAIN if k in plain else LSNN, lw=0.5, zorder=8))
 
 
-def threshold_trace(ax, x, y, w, h):
+def threshold_trace(ax, x, y, w, h, label=False):
     """Spikes (ticks) and two thresholds: fixed (grey dashed) and adaptive (orange: rises at each spike, relaxes)."""
     T = 200
     spikes = [30, 40, 48, 55, 120, 128]
@@ -109,6 +109,12 @@ def threshold_trace(ax, x, y, w, h):
     ax.plot([X(k) for k in range(T)], [Y(v) for v in th], color=LSNN, lw=0.9, zorder=8)
     for s in spikes:
         ax.plot([X(s)] * 2, [y + h, y + h - 1.2], color=INK, lw=0.6, zorder=8)
+    if label:                                          # what is drawn: the spike threshold, raised by each spike
+        t(ax, X(T), Y(1) + 0.25, "resting threshold", size=3.9, color=PLAIN, ha="right", va="top")
+        k = int(np.argmax(th))
+        t(ax, X(k) - 0.4, Y(th[k]) - 0.15, "rises with each spike", size=3.9, color=LSNN_D, ha="right", va="bottom")
+        t(ax, X(T), Y(th[spikes[-1]]) - 1.6, "decays over 500 ms", size=3.9, color=LSNN_D, ha="right", va="bottom")
+        t(ax, X(-4), y + h - 0.6, "spikes", size=3.9, color=INK, ha="right", va="center")
 
 
 def filter_kernels(ax, x, y, w, h, taus=(0.02, 0.1, 0.4, 1.3)):

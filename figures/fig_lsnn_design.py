@@ -140,7 +140,7 @@ def input_panel(ax, x, y0, c, i):
 def core_box(ax, x, y, w, h):
     """The four mechanisms every task shares."""
     box(ax, x, y, w, h, "white", ec=LSNN, lw=0.7, r=1.8, z=2)
-    heads = ["recurrent layer", "90:10 adaptive to fixed threshold", "adaptive threshold", "synaptic filters"]
+    heads = ["recurrent layer", "90:10 adaptive to fixed threshold", "adaptive spike threshold", "synaptic filters"]
     pw = (w - 6) / 4
     gh = h - 7.2
     # each drawing's width (mm), then equal gaps between them across the box
@@ -161,8 +161,7 @@ def core_box(ax, x, y, w, h):
             ax.add_patch(plt.Circle((gx + gh + 2.2, gy + 4.6), 0.6, fc="white", ec=di.PLAIN, lw=0.5, zorder=8))
             txt(ax, gx + gh + 3.4, gy + 4.6, "fixed", size=4.6, color=INK, va="center")
         elif k == 2:
-            di.threshold_trace(ax, gx, gy + 0.6, pw * 0.62, gh - 2.2)
-            txt(ax, gx + pw * 0.62, gy + gh * 0.36, "500 ms", size=4.2, color=LSNN_D, ha="right", va="bottom")
+            di.threshold_trace(ax, gx + 3.0, gy + 0.6, pw * 0.62 - 3.0, gh - 2.2, label=True)
         else:
             di.filter_kernels(ax, gx, gy + 0.6, pw * 0.62, gh - 2.2)
             txt(ax, gx + 2.2, gy + gh - 4.4, "20 ms", size=4.2, color=LSNN_D, va="bottom")

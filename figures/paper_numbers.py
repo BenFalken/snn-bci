@@ -150,8 +150,9 @@ def main():
         M["AudK"] = f"{ks[0]:g}" if len(ks) == 1 else f"{ks[0]:g} to {ks[-1]:g}"
 
     # ---- energy: op-count estimates and the chip's measured power
-    import fig_tradeoff as t
-    T = {e: t.table(e).set_index("decoder") for e in ("motor1", "motor2", "audio", "speech")}
+    # the estimates of the energy figure (fig_energy_accuracy.py -> data/energy_estimates.csv, 2026-12-03)
+    est = pd.read_csv(D / "energy_estimates.csv").rename(columns={"energy_uj": "estimate"})
+    T = {e: est[est.experiment == e].set_index("decoder") for e in ("motor1", "motor2", "audio", "speech")}
     M["AudEnLSNN"], M["AudEnSpeck"] = sig2(T["audio"].loc["lsnn", "estimate"]), sig2(T["audio"].loc["speck", "estimate"])
     ref = {"motor1": "qrnn", "motor2": "qrnn", "audio": "lstm", "speech": "paper_rnn"}
     r1 = [T[e].loc[ref[e], "estimate"] / T[e].loc["speck", "estimate"] for e in T]

@@ -217,7 +217,7 @@ def render(d, path, playing, audio_s):
                       x["segments"], [], f"phoneme error {x['per']:.0%}"))
     total = max(dur, audio_s) + HOLD_S
     fig = plt.figure(figsize=(12.8, 7.2), dpi=100)
-    gs = fig.add_gridspec(1 + 2 * len(lanes), 1, height_ratios=[2.0] + [0.5, 0.38] * len(lanes),
+    gs = fig.add_gridspec(1 + 2 * len(lanes), 1, height_ratios=[2.0 if len(lanes) <= 5 else 1.4] + [0.5, 0.38] * len(lanes),
                           hspace=0.35, left=0.15, right=0.97, top=0.86, bottom=0.05)
     fig.text(0.15, 0.94, f"Attempted sentence: ‘{d['sentence']}’", fontsize=19, fontweight="bold")
     key_p, col_p = lanes[playing][0], lanes[playing][1]
@@ -295,6 +295,9 @@ def main():
     pa.add_argument("--rnn-logits", default=None, help="the paper RNN's test logits (perTrialPER --saveLogits): with "
                     "--rnn-ngram, adds RNN + the phoneme n-gram (first of the n-gram lanes)")
     pa.add_argument("--rnn-ngram", default=None, help="ngram_lm.py result json for the RNN's logits")
+    pa.add_argument("--lm-lane", nargs="*", default=[], metavar="KEY=LOGITS=NGRAM",
+                    help="more decoders + the phoneme n-gram, before the RNN's lane, in order: KEY a style key "
+                         "(kf, wf, lstm), LOGITS its test logits, NGRAM its ngram_lm.py result json")
     pa.add_argument("--s3-label", default=None, help="label of the S3 + n-gram lane (e.g. when --s3-logits are the "
                     "real chip's)")
     pa.add_argument("--lm-only", action="store_true", help="only the n-gram lanes (no RNN, greedy LSNN or chip lanes)")
@@ -305,17 +308,18 @@ def main():
     s3 = np.load(a.s3_logits) if a.s3_logits else None
     lsnn = np.load(a.lsnn_logits) if a.lsnn_logits and a.lsnn_ngram else None
     lsnnj = json.load(open(a.lsnn_ngram)) if lsnn is not None else None
+    more = [(k, np.load(f), json.load(open(j))) for k, f, j in (x.split("=", 2) for x in a.lm_lane)]
     rnn = np.load(a.rnn_logits) if a.rnn_logits and a.rnn_ngram else None
     rnnj = json.load(open(a.rnn_ngram)) if rnn is not None else None
     if a.lm_only:
         LANES[:] = []
     lm, lmj = None, None
-    if a.ngram or lsnn is not None or rnn is not None:
+    if a.ngram or lsnn is not None or rnn is not None or more:
         import sys
         sys.path[:0] = [str(HERE.parent / "speech"), str(HERE.parent / "speech" / "scripts")]
         from snnDecoder.dataset import load_partitions
         from ngram_lm import KneserNey
-        lmj = json.load(open(a.ngram)) if a.ngram else (lsnnj or rnnj)
+        lmj = json.load(open(a.ngram)) if a.ngram else (lsnnj or rnnj or more[0][2])
         ss = sorted(x for x in os.listdir(a.data_dir) if x.startswith("t12"))
         test = {tuple(int(v) for v in t) for p in load_partitions(a.data_dir, ss, "test") for t in p.labels}
         lm = KneserNey([t for p in load_partitions(a.data_dir, ss, "train") for t in p.labels
@@ -331,6 +335,10 @@ def main():
         LANES.append(("speck", "SpeckChip"))
     style.apply()
     style.LABEL["speck"] = "Speck" if s3 is None else "Speck\n(on the chip)"
+    for k, _, _ in more:
+        style.COLOR[f"{k}_lm"] = style.COLOR[k]
+        style.LABEL[f"{k}_lm"] = style.LABEL[k].replace("\n", " ") + "\n+ phoneme 5-gram"
+        LANES.append((f"{k}_lm", f"{k.upper()}LM"))
     if rnn is not None and ("rnn_lm", "RNNLM") not in LANES:
         LANES.append(("rnn_lm", "RNNLM"))
     if lsnn is not None and ("lsnn_lm", "LSNNLM") not in LANES:
@@ -363,6 +371,9 @@ def main():
         key = f"{d['session']}/{d['trial']}"
         truth = [p for p, _, _ in d["truth"]["phonemes"]]
         extra = []
+        for k, lg, j in more:
+            al, be = j["chosen"][f"half{int(d['trial']) % 2}"]
+            extra.append(lm_decoder(lg[key], d["classNames"], lm, al, be, f"{k.upper()}LM", j.get("beam", 32)))
         if rnn is not None:
             al, be = rnnj["chosen"][f"half{int(d['trial']) % 2}"]
             extra.append(lm_decoder(rnn[key], d["classNames"], lm, al, be, "RNNLM", rnnj.get("beam", 32)))

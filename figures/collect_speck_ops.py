@@ -51,14 +51,16 @@ def synaptic_adds(model, events):
 
 
 @torch.no_grad()
-def motor(exp="motor", subject="bmi/indy"):
-    """exp 'motor' = indy (Motor I); 'motor2' = Jenkins's M1 array (subject 'hkm/jenkins_m1', Motor II)."""
+def motor(exp="motor", subjects=("bmi/indy", "bmi/loco")):
+    """exp 'motor' = monkeys I and L (Motor I); 'motor2' = Jenkins's M1 array (('hkm/jenkins_m1',), Motor II)."""
     scalers = MOTOR / "main/snn_training/velocity_scalers.json"
     # the validation-selected networks (2026-11-24): monkeys I and L in one folder (motor_val), monkey J's apart
-    ck = (WORKSPACE / "motor_val_jenkins/per_session_delay_binarized_val" if "jenkins" in subject
-          else WORKSPACE / "motor_val_soft/per_session_delay_soft_binarized_val")   # soft reset since 2026-11-27
+    # soft reset since 2026-11-27 (Motor II's soft networks: motor_val_jenkins_soft, adopted 2026-11-27)
+    jen = any("jenkins" in s for s in subjects)
+    ck = WORKSPACE / ("motor_val_jenkins_soft" if jen else "motor_val_soft") / "per_session_delay_soft_binarized_val"
     rows = []
-    for sess in sorted(s for s in os.listdir(ck) if "jenkins" in subject or s.startswith(subject.split("/")[-1])):
+    for subject, sess in sorted((sj, s) for sj in subjects for s in os.listdir(ck)
+                                if jen or s.startswith(sj.split("/")[-1])):
         sdir = MOTOR / f"data/snn_datasets/{subject}/mua" / sess
         if not (ck / sess / "best_model_weights.pth").is_file() or not sdir.is_dir():
             continue
@@ -77,7 +79,7 @@ def motor(exp="motor", subject="bmi/indy"):
         print(f"motor {sess}: {accs / steps:,.0f} adds per step; spikes per step {np.round(rates / steps, 1)}")
     a, m = np.mean([r["accs"] for r in rows]), rows[0]["macs"]
     return dict(experiment=exp, accs=a, macs=m, energy_uj=energy_uj(m, a), n=len(rows),
-                note=f"{subject.split('/')[-1]}, 20 training trials per session (test trials are on the Speck laptop); per 4 ms output = per chip step")
+                note=f"{'+'.join(s.split('/')[-1] for s in subjects)} (soft reset), 20 training trials per session (test trials are on the Speck laptop); per 4 ms output = per chip step")
 
 
 @torch.no_grad()
@@ -114,6 +116,6 @@ def speech():
 
 if __name__ == "__main__":
     torch.set_num_threads(4)
-    df = pd.DataFrame([motor(), motor("motor2", "hkm/jenkins_m1"), audio(), speech()])
+    df = pd.DataFrame([motor(), motor("motor2", ("hkm/jenkins_m1",)), audio(), speech()])
     df.to_csv(HERE / "data" / "speck_ops.csv", index=False)
     print(df.to_string(index=False))
