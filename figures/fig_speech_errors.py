@@ -1,9 +1,8 @@
 """
-Speech: the chip network misses phonemes rather than mistaking them (data/speech_errors.json, collect_speech_errors.py).
+Speech errors by type (Supplementary Figure S4; data/speech_errors.json, collect_speech_errors.py).
 
     (a) substituted, deleted and inserted phonemes per true phoneme, greedy and with the phoneme 5-gram
     (b) deleted phonemes by place in the word (greedy)
-    (c) the Speck SNN with the blank's log-probability lowered: deletions turn into substitutions and insertions
 
     python3 fig_speech_errors.py      -> figures/fig_speech_errors.{pdf,svg,png}
 """
@@ -24,7 +23,7 @@ KIND = [("S", "substituted", 1.0, None), ("D", "deleted", 0.55, "////"), ("I", "
 def main():
     style.apply()
     E = json.load(open(HERE / "data" / "speech_errors.json"))["decoders"]
-    fig, axs = plt.subplots(1, 3, figsize=(7.1, 2.25), gridspec_kw=dict(width_ratios=[1.45, 1, 1], wspace=0.45))
+    fig, axs = plt.subplots(1, 2, figsize=(6.2, 2.25), gridspec_kw=dict(width_ratios=[1.45, 1], wspace=0.4))
 
     ax = axs[0]                                                           # (a) error types
     w, x = 0.34, np.arange(len(DEC))
@@ -45,7 +44,7 @@ def main():
     ax.set_ylim(0, 0.42)
     handles = [plt.Rectangle((0, 0), 1, 1, color="#777777", alpha=a, hatch=h, ec="white", lw=0.4) for _, _, a, h in KIND]
     ax.legend(handles, [lab for _, lab, _, _ in KIND], loc="upper left", frameon=False, handlelength=1.2)
-    ax.set_title("Speck misses phonemes")
+    ax.set_title("Errors by type")
     style.panel_label(ax, "a", x=-0.24)
 
     ax = axs[1]                                                           # (b) deletions by place in the word
@@ -59,25 +58,11 @@ def main():
     ax.set_ylim(0, 0.42)
     ax.set_ylabel("deleted (share of phonemes)")
     ax.set_xlabel("place in the word (greedy)")
-    ax.legend(loc="upper left", frameon=False, handlelength=1.4, borderaxespad=0.1)
-    ax.set_title("Most within words")
+    ax.set_ylim(0, 0.47)                                                  # room for the legend above the lines
+    ax.legend(loc="upper right", frameon=False, handlelength=1.4, borderaxespad=0.1)
+    ax.set_title("Deletions by place in the word")
     style.panel_label(ax, "b", x=-0.27)
 
-    ax = axs[2]                                                           # (c) blank penalty, Speck
-    pen = json.load(open(HERE / "data" / "speech_errors.json"))["penalty"]
-    sw = E["speck"]["blank"]["all"]
-    c = style.COLOR["speck"]
-    for k, lab, a, h in KIND:
-        ax.plot(pen, [s[k] for s in sw], "-", color=c, alpha=max(a, 0.35), lw=1.2, ls=(0, (3, 1.5)) if k == "D" else "-")
-        ax.text(pen[-1] + 0.15, sw[-1][k] + {"S": 0, "D": -0.012, "I": 0.012}[k], lab, va="center", fontsize=5.5, color=style.MUTED)
-    ax.plot(pen, [s["per"] for s in sw], "-", color=style.INK, lw=1.6)
-    ax.text(pen[-1] + 0.15, sw[-1]["per"], "phoneme\nerror", va="center", fontsize=5.5, color=style.INK)
-    ax.set_xlim(-0.2, 7.6)
-    ax.set_ylim(0, 0.45)
-    ax.set_xlabel("blank log-probability lowered by")
-    ax.set_ylabel("per true phoneme (Speck, greedy)")
-    ax.set_title("Recovered, mostly wrong")
-    style.panel_label(ax, "c", x=-0.27)
     for a in axs:
         a.spines[["top", "right"]].set_visible(False)
     style.save(fig, HERE / "figures" / "fig_speech_errors")
