@@ -1,7 +1,7 @@
 """
 Figure: the four experiments as the subject experiences them, where the recording array sits, and what is recorded
-and decoded (schematic pictograms, drawn here, after the tasks of the source studies; the bottom row is real training
-data).
+and decoded (schematic pictograms, drawn here, after the tasks of the source studies; the bottom row is real held-out
+test data, as the decoders are scored on).
 
 Columns: Motor (I), monkeys I and L reaching to random targets on a grid (O'Doherty et al.); Motor (II), monkey J
 reaching from the centre to a cued target (Churchland et al.); Audio, monkeys N and G hearing words (Heelan et al.);
@@ -117,7 +117,8 @@ def task_audio(ax):
 def task_speech(ax, sentence):
     screen(ax, 0.98, 0.05, 1.36, 0.6)
     words = sentence.split()
-    ax.text(1.66, 0.35, " ".join(words[:3]) + "\n" + " ".join(words[3:]), ha="center", va="center", fontsize=5.4,
+    import textwrap
+    ax.text(1.66, 0.35, "\n".join(textwrap.wrap(" ".join(words), 20)), ha="center", va="center", fontsize=5.4,
             color="white", zorder=3, linespacing=1.3)
     person(ax, 0.42, 0.17, 1.05)
     ax.add_patch(FancyBboxPatch((0.9, -0.32), 0.62, 0.22, boxstyle="round,pad=0.02,rounding_size=0.08", fc="white",
@@ -139,20 +140,21 @@ def raster(ax, X, color, dt_s):
 
 
 def recorded(axes, kind):
-    """(raster axis, output axis): a short stretch of real training data and its decoded target."""
+    """(raster axis, output axis): a short stretch of real held-out test data and its decoded target."""
     ar, ao = axes
     S = str(MOTOR / "snn_training/velocity_scalers.json")
     if kind in ("motor1", "motor2"):
         n = 500                                                                       # 2 s at 4 ms
-        if kind == "motor1":                    # the full recording (its trials here are short): training portion
+        if kind == "motor1":                    # the full recording, then its last 10%: the held-out test portion
             sys.path.insert(0, str(MOTOR / "snn_training"))
             from channel_lag_tuning import load_session
             rates, vv = load_session(str(WORKSPACE / "spike_bmi_lsnn_data/processed/bmi/indy/mua/indy_20160921_01.h5"),
-                                     4.0, 0.0, 0.88)
-            X, V = rates.T, vv
+                                     4.0, 0.0, 1.0)
+            k = int(0.9 * rates.shape[1])
+            X, V = rates.T[k:], vv[k:]
         else:
             sd = MOTOR_DATA / "snn_datasets/hkm/jenkins_m1/mua/sub-Jenkins_ses-20090916_behavior+ecephys"
-            t = max(data.motor_split(str(sd), "train", S), key=lambda q: len(q.x))
+            t = max(data.motor_split(str(sd), "test", S), key=lambda q: len(q.x))         # the longest test trial
             X, V = t.x, data.unscale_velocity(t.y, *data.velocity_scaler(str(sd), S))
         sp = np.convolve(np.linalg.norm(V, axis=1), np.ones(n) / n, "same")
         c = int(np.argmax(sp[n // 2: len(sp) - n // 2])) + n // 2                     # the busiest 2 s
@@ -167,22 +169,29 @@ def recorded(axes, kind):
         ao.legend(fontsize=5, frameon=False, loc="upper right", handlelength=1, borderaxespad=0)
         return f"96 channels, every 4 ms", "hand velocity"
     if kind == "audio":
-        P = AUDITORY_DATA / "Neil/aSTG/07_31_13/pipeline"
-        F, Y = np.load(P / "features.npy"), np.load(P / "targets.npy")
+        # the final 20-word cohort: the recording runs train | valid | test (held-out words), 40 ms frames
+        P = AUDITORY_DATA / "Neil/aSTG/ALLWORDS_VOCAB20_DAYNORM/pipeline"
+        k = sum(len(np.load(P / f"raw_targets_{s}.npy", mmap_mode="r")) for s in ("train", "valid"))
+        F, Y = np.load(P / "features.npy")[k:], np.load(P / "targets.npy")[k:]
         e = Y.mean(1)
-        # a 2 s stretch (training part) where the sound starts from near-silence: quiet 0.6 s, then loud 0.8 s
-        m = int(len(e) * .8) - 50
-        on = np.array([e[i + 18:i + 38].mean() - e[i:i + 15].mean() for i in range(m)])
+        # a 2 s stretch of the test words where the sound starts from near-silence: quiet 0.6 s, then loud 0.8 s
+        m = len(e) - 50
+        ok = np.array([F[i:i + 50].std(1).min() > 0.3 for i in range(m)])          # skip clipped stretches (the tail)
+        on = np.array([e[i + 18:i + 38].mean() - e[i:i + 15].mean() if ok[i] else -np.inf for i in range(m)])
         a = int(np.argmax(on)); b = a + 50
-        ar.imshow(F[a:b].T, aspect="auto", origin="lower", cmap="Greens", interpolation="nearest",
-                  extent=[0, (b - a) * 0.04, 0, F.shape[1]], vmax=np.percentile(F[a:b], 99))
+        # shown as spike counts per 40 ms (the 4 ms counts summed), as recorded; F is normalized per day
+        C = np.load(P / "features_4ms_counts.npy", mmap_mode="r")[k + a:k + b].astype(float)
+        C = C.reshape(len(C), 10, -1).sum(1)
+        ar.imshow(C.T, aspect="auto", origin="lower", cmap="Greens", interpolation="nearest",
+                  extent=[0, (b - a) * 0.04, 0, C.shape[1]], vmax=np.percentile(C, 99))
         ar.set_yticks([]); ar.set_xticks([])
         for sp_ in ("top", "right", "left"):
             ar.spines[sp_].set_visible(False)
         ao.imshow(Y[a:b].T, aspect="auto", origin="lower", cmap="magma", extent=[0, (b - a) * 0.04, 0, 128])
+        ao.grid(False)
         ao.set_ylabel("mel band", fontsize=5.6, labelpad=1)
         return "96 channels, every 40 ms", "the sound's spectrum"
-    z = np.load(WORKSPACE / "speech_rebuild/derived/snnData/t12.2022.06.14/train.npz")
+    z = np.load(WORKSPACE / "speech_rebuild/derived/snnData/t12.2022.06.14/test.npz")    # a held-out sentence
     n = int(z["featureLens"][0])
     X = z["features"][:n, :128]                                                         # threshold crossings
     raster(ar, (X > 1.0).astype(float), COL[kind], 0.02)
@@ -214,7 +223,7 @@ def recorded(axes, kind):
 
 def main():
     style.apply()
-    z = np.load(WORKSPACE / "speech_rebuild/derived/snnData/t12.2022.06.14/train.npz")
+    z = np.load(WORKSPACE / "speech_rebuild/derived/snnData/t12.2022.06.14/test.npz")
     sentence = "".join(chr(c) for c in z["transcriptions"][0] if c > 0)
     cols = [("motor1", "Motor (I)", "monkeys I, L", task_motor1, False, "M1", "M1 array, 96 channels"),
             ("motor2", "Motor (II)", "monkey J", task_motor2, False, "M1", "M1 array, 96 channels"),
