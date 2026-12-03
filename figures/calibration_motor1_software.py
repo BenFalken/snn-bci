@@ -1,5 +1,5 @@
 """
-Motor (I)'s soft-reset Speck SNNs in software on their test trials (the reference for Supplementary Figure S3e: the
+Motor (I)'s soft-reset Speck SNNs in software on their test trials (the reference for Supplementary Table S1, the
 chip's accuracy as a share of software, with the population-vector readout it was trained with and the refitted linear
 readout). Velocity correlation, mean of x and y, every test trial concatenated.
 
