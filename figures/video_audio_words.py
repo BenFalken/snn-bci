@@ -12,14 +12,14 @@ A word epoch holds the spoken word twice; the clip is the 1.6 s around the epoch
     python3 video_audio_words.py --all --within --lanes wf,speck --subject Gomez
         only the chosen lanes, for listening side by side
     python3 video_audio_words.py --within --lanes lstm,lsnn,speck --subject Neil \
-        --utterances laboratory_07_20_10_13,good_07_20_10_27,reflection_07_20_10_39,zoo_08_06_13_6,banana_07_20_10_9,victory_07_19_11_22 \
+        --utterances laboratory_07_20_10_13,good_07_20_10_27,reflection_07_20_10_39,zoo_08_06_13_6,victory_07_19_11_22 \
         --output figures/video_audio_showcase_Neil.mp4
-        Supplementary Video 6: six test words of monkey N, hand-picked for clarity (one instance per word; each
+        Supplementary Video 6: five test words of monkey N, hand-picked for clarity (one instance per word; each
         decoder's spectral match >= 0.67, the chip's dynamic range kept, most words identified by all three)
     python3 video_audio_words.py --within --lanes lstm,lsnn --subject Neil \
-        --utterances sequence_08_06_13_70,zoo_08_06_13_6,tree_07_31_13_8,laboratory_07_31_13_72,reflection_08_06_13_71,victory_07_19_11_22,banana_07_20_10_9 \
+        --utterances sequence_08_06_13_70,zoo_08_06_13_6,tree_07_31_13_8,laboratory_07_31_13_72,reflection_08_06_13_71,victory_07_19_11_22 \
         --output figures/video_audio_teaser_Neil.mp4
-        a teaser outside the paper: the LSTM and LSNN on seven hand-picked test words
+        a teaser outside the paper: the LSTM and LSNN on six hand-picked test words
 
 The LSNN and Speck lanes are the final networks (collect_final: audio_lsnn_preds, audio_speck_chip_preds), each at its
 median seed for the monkey (median per-word band r on test) unless --lsnn-seed / --speck-seed name one.
