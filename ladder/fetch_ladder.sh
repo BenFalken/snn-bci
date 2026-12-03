@@ -6,25 +6,32 @@
 #   snn-bci/speech/scripts/snn_logs/SNN_RUN_<job>_<line>.out     (speech: per epoch the test CTC loss and greedy PER)
 #   <speech scratch>/derived/snns/ladder_speech/<NN>_<name>/flags.txt
 # LADDER_SPEECH_JOB: the speech ladder's job id(s), comma-separated (default 9943915, submitted 2026-12-02).
-# Safe to rerun: rsync copies only what changed. --copy-dirlinks: ~/scratch on Oscar is a symlink to the scratch filesystem.
+# Safe to rerun: rsync copies only what changed.
 source "$(cd "$(dirname "$0")" && pwd)/../snnbci_env.sh"
 set -eo pipefail
 REMOTE="$SNNBCI_OSCAR_USER@ssh.ccv.brown.edu"
 DEST="$SNNBCI_SNN_RUNS/ladder_fetch"; mkdir -p "$DEST"
-SCR="${SNNBCI_OSCAR_SCRATCH#"$SNNBCI_OSCAR_HOME"/}"        # the speech scratch, relative to the Oscar home
-F=(--include='/scratch/')
+H="$SNNBCI_OSCAR_HOME"
+# One ssh connection for every copy below (one Duo prompt). Each source is named in full, so the ~/scratch symlink is
+# resolved by the remote path rather than by rsync's filters.
+CTL="$HOME/.ssh/ladder_fetch_%r@%h:%p"
+SSH="ssh -o ControlMaster=auto -o ControlPath=$CTL -o ControlPersist=120"
+trap '$SSH -O exit "$REMOTE" 2>/dev/null || true' EXIT
+R=(rsync -av --prune-empty-dirs -e "$SSH")
+KEEP=(--include='*/' --include='best.pt' --include='train.log' --include='done' --exclude='*')
+mkdir -p "$DEST/scratch" "$DEST/snn-bci/ladder/results" "$DEST/snn-bci/speech/scripts/snn_logs"
 for e in motor audio; do
-  F+=(--include="/scratch/ladder_$e/" --include="/scratch/ladder_$e/*/"
-      --include="/scratch/ladder_$e/*/best.pt" --include="/scratch/ladder_$e/*/train.log" --include="/scratch/ladder_$e/*/done")
+  "${R[@]}" "${KEEP[@]}" "$REMOTE:$H/scratch/ladder_$e" "$DEST/scratch/"
 done
-F+=(--include='/snn-bci/' --include='/snn-bci/speech/' --include='/snn-bci/speech/scripts/'
-    --include='/snn-bci/speech/scripts/snn_logs/'
-    --include='/snn-bci/ladder/' --include='/snn-bci/ladder/results/'
-    --include='/snn-bci/ladder/results/ladder_scores_motor.csv')     # sbatch ladder/score_motor.sbatch (Oscar)
+"${R[@]}" "$REMOTE:$H/snn-bci/ladder/results/ladder_scores_motor.csv" "$DEST/snn-bci/ladder/results/"  # score_motor.sbatch
 for j in $(echo "${LADDER_SPEECH_JOB:-9943915}" | tr ',' ' '); do
-  F+=(--include="/snn-bci/speech/scripts/snn_logs/SNN_RUN_${j}_*.out")
+  "${R[@]}" --include="SNN_RUN_${j}_*.out" --exclude='*' "$REMOTE:$H/snn-bci/speech/scripts/snn_logs/" \
+      "$DEST/snn-bci/speech/scripts/snn_logs/"
 done
-p=""; for part in $(echo "$SCR/derived/snns/ladder_speech" | tr '/' ' '); do p="$p/$part"; F+=(--include="$p/"); done
-F+=(--include="/$SCR/derived/snns/ladder_speech/*/" --include="/$SCR/derived/snns/ladder_speech/*/flags.txt")
-rsync -av --copy-dirlinks --prune-empty-dirs "${F[@]}" --exclude='*' "$REMOTE:$SNNBCI_OSCAR_HOME/" "$DEST/"
+SP="${SNNBCI_OSCAR_SCRATCH#"$H"/}/derived/snns/ladder_speech"; mkdir -p "$DEST/$SP"
+"${R[@]}" --include='*/' --include='flags.txt' --exclude='*' "$REMOTE:$SNNBCI_OSCAR_SCRATCH/derived/snns/ladder_speech/" \
+    "$DEST/$SP/"
+for e in motor audio; do
+  echo "ladder_$e: $(ls -d "$DEST/scratch/ladder_$e"/*/done 2>/dev/null | wc -l | xargs) finished runs fetched"
+done
 echo "fetched into $DEST; score with: python3 ladder/score_ladder.py"
