@@ -6,7 +6,7 @@
 #   snn-bci/speech/scripts/snn_logs/SNN_RUN_<job>_<line>.out     (speech: per epoch the test CTC loss and greedy PER)
 #   <speech scratch>/derived/snns/ladder_speech/<NN>_<name>/flags.txt
 # LADDER_SPEECH_JOB: the speech ladder's job id(s), comma-separated (default 9943915, submitted 2026-12-02).
-# Safe to rerun: rsync copies only what changed.
+# Safe to rerun: rsync copies only what changed. --copy-dirlinks: ~/scratch on Oscar is a symlink to the scratch filesystem.
 source "$(cd "$(dirname "$0")" && pwd)/../snnbci_env.sh"
 set -eo pipefail
 REMOTE="$SNNBCI_OSCAR_USER@ssh.ccv.brown.edu"
@@ -26,5 +26,5 @@ for j in $(echo "${LADDER_SPEECH_JOB:-9943915}" | tr ',' ' '); do
 done
 p=""; for part in $(echo "$SCR/derived/snns/ladder_speech" | tr '/' ' '); do p="$p/$part"; F+=(--include="$p/"); done
 F+=(--include="/$SCR/derived/snns/ladder_speech/*/" --include="/$SCR/derived/snns/ladder_speech/*/flags.txt")
-rsync -av --prune-empty-dirs "${F[@]}" --exclude='*' "$REMOTE:$SNNBCI_OSCAR_HOME/" "$DEST/"
+rsync -av --copy-dirlinks --prune-empty-dirs "${F[@]}" --exclude='*' "$REMOTE:$SNNBCI_OSCAR_HOME/" "$DEST/"
 echo "fetched into $DEST; score with: python3 ladder/score_ladder.py"
