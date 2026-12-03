@@ -3,7 +3,8 @@ The host readouts: non-spiking, they turn the read layer's spikes into the decod
 
 LeakyReadout  (every LSNN, the speech Speck network)
     leaky output neurons: y_k <- a_k y_k + (1 - a_k) (W r + b)_k, `stages` of them in series, one trained time
-    constant per output and stage; r = the read layers' spikes (optionally with leaky traces of them).
+    constant per output and stage (learn_tau=False: fixed at tau_ms); r = the read layers' spikes (optionally with
+    leaky traces of them).
     head 'affine': r is a spiking output layer with one neuron per output, and W r + b becomes gain_k r_k + b_k.
     The output neurons start at 0 ('zero') or at the bias ('bias').
 
@@ -24,7 +25,7 @@ import torch.nn as nn
 class LeakyReadout(nn.Module):
     def __init__(self, n_read: int, n_out: int, tau: float, stages: int = 1, init: str = 'zero',
                  bias_init: float = 0.0, traces: Optional[Sequence[float]] = None, dropout: float = 0.0,
-                 head: str = 'linear'):
+                 head: str = 'linear', learn_tau: bool = True):
         super().__init__()
         if head not in ('linear', 'affine'):
             raise ValueError(f"head must be 'linear' or 'affine', got {head!r}")
@@ -37,7 +38,11 @@ class LeakyReadout(nn.Module):
         self.linear = nn.Linear(n_read * (len(self.traces) if self.traces else 1), n_out)
         nn.init.kaiming_uniform_(self.linear.weight)
         nn.init.constant_(self.linear.bias, float(bias_init))
-        self.log_tau = nn.Parameter(torch.full((stages, n_out), math.log(tau)))
+        log_tau = torch.full((stages, n_out), math.log(tau))
+        if learn_tau:                                       # learn_tau=False: the time constant stays at tau
+            self.log_tau = nn.Parameter(log_tau)
+        else:
+            self.register_buffer('log_tau', log_tau)
         if init not in ('zero', 'bias'):
             raise ValueError(f"init must be 'zero' or 'bias', got {init!r}")
         self.init = init
