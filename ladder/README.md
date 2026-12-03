@@ -23,7 +23,7 @@ recipe rather than being rungs themselves.
 ## Steps
 
 1. Mac, once the audio LSNN arm is chosen (`figures/collect_final.AUDIO_LSNN_RUN`): `python3 ladder/make_ladder.py`,
-   then `python3 ladder/dryrun_local.py <scratch dir>` (every motor and audio rung for one short epoch), commit, push.
+   commit, push.
 2. Oscar: `cd ~/snn-bci && git pull && bash ladder/submit_ladder.sh`; progress `bash ladder/ladder_check.sh`.
 3. Oscar, when the motor ladder is done (its test splits are only on Oscar): `sbatch ladder/score_motor.sbatch`
    -> `ladder/results/ladder_scores_motor.csv`.

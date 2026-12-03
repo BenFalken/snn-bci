@@ -74,6 +74,10 @@ fetch from one, set `oscar_user` in `paths.local.yaml`.
 | Speech: phoneme 5-gram on saved logits (the reported speech results) | `python3 speech/scripts/ngram_lm.py --logits X_logits.npz --data-dir snnData --keys perTrialPER_final_v2c.json --order 5 --beam 32 --out X.json` |
 | Speech: comparison with the paper RNN | `speech/analysis/run_compare.sbatch` (`LM_DIR=none`: no language model needed) |
 | Each final Speck SNN on a devkit | `chip/make_deploy_bundle_{audio,motor_soft,jenkins_soft,speech_s3}.sh` (self-contained bundles; superseded ones in `chip/rounds/`) |
+| Motor I: the Speck SNNs' linear readout, fitted to the chip model on training trials (Slurm), applied to the chip's test spikes | `sbatch chip/motor1_soft_refit.sbatch`; then `python3 chip/motor1_apply_refit.py` |
+| Audio: the reference study's five-word task (Supplementary Note 10) | `audio/build_word_dataset_daynorm.py --vocab tree,good,north,cricket,program --name FIVEWORD_DAYNORM --clamp-ends` (and `--fine`); `bash audio/speck/five_mac.sh`; LSNN as above with `TAG=five`; `python3 figures/collect_five.py` |
+| Component ladder (Supplementary Note 7) | `ladder/README.md` |
+| Supplementary videos | `figures/video_motor.py` (Videos 1, 2), `video_audio_words.py` (Videos 3, 4 and 6; commands in its header), `video_speech.py` (Video 5) |
 | Parity check | `python3 tests/test_parity.py` |
 
 Notes:
