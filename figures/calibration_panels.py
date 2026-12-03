@@ -87,11 +87,14 @@ def panel_mechanism(ax_t, ax_c):
 # ------------------------------------------------------------------------------------------------ b, c: the sweep
 def sweeps():
     out = []
-    for f in sorted((DL / "motor_val_jenkins/l1_sweep").glob("sub-Jenkins_*.json")):   # validation-selected networks
-        d = json.load(open(f))
-        r = {float(k): v for k, v in d["results"].items() if k.replace(".", "", 1).isdigit()}
-        out.append(("Jenkins", C_MOTOR, "-", float(d["chosen_scale"]),
-                    {k: v["agreement_r"] for k, v in r.items()}, {k: d["rmse_trained"] / v["rmse"] for k, v in r.items()}))
+    # the final soft-reset motor networks (chip/motor_l1_sweep.py on 20 training trials, as their factors were chosen;
+    # motor_soft_compare/<subject>/l1): monkeys I and L (45 sessions, faint) and monkey J (4)
+    for subj, name in (("indy", "motor1"), ("loco", "motor1"), ("jenkins_m1", "Jenkins")):
+        for f in sorted((DL / "motor_soft_compare" / subj / "l1").glob("*.json")):
+            d = json.load(open(f))
+            r = {float(k): v for k, v in d["results"].items() if k.replace(".", "", 1).isdigit()}
+            out.append((name, C_MOTOR, "-", float(d["chosen_scale"]),
+                        {k: v["agreement_r"] for k, v in r.items()}, {k: d["rmse_trained"] / v["rmse"] for k, v in r.items()}))
     for f in sorted(AUDIO_OUT.glob(f"*_{AUDIO_SPECK_RUN}_*/sweep.json")):   # the final audio Speck SNN: N, G x 3
         d = json.load(open(f))
         r = {float(k): v for k, v in d["results"].items()}
@@ -110,21 +113,23 @@ def panel_sweep(ax, which):
     for name, c, ls, chosen, agree, acc in sweeps():
         d = agree if which == "agree" else acc
         ks = sorted(d)
-        ax.plot(ks, [d[k] for k in ks], ls=ls, color=c, lw=1.0 if name == "speech" else 0.8,
-                alpha=1.0 if name in ("speech",) else 0.8)
-        ax.plot(chosen, d[chosen], "o", color=c, ms=3.4, mec="white", mew=0.4, zorder=5)
+        faint = name == "motor1"
+        ax.plot(ks, [d[k] for k in ks], ls=ls, color=c, lw=0.5 if faint else (1.0 if name == "speech" else 0.8),
+                alpha=0.25 if faint else (1.0 if name == "speech" else 0.8))
+        ax.plot(chosen, d[chosen], "o", color=c, ms=2.0 if faint else 3.4, mec="white", mew=0.3 if faint else 0.4,
+                alpha=0.5 if faint else 1.0, zorder=5)
     ax.set_xscale("log", base=2)
-    ax.set_xticks([1, 2, 4])
-    ax.set_xticklabels(["1", "2", "4"])
+    ax.set_xticks([0.5, 1, 2, 4])
+    ax.set_xticklabels(["0.5", "1", "2", "4"])
     ax.minorticks_off()
     ax.set_xlabel("layer 1 threshold factor")
     if which == "agree":
         ax.set_ylim(0.55, 1.01)
         ax.set_ylabel("agreement with the trained network (r)")
         ax.set_title("Chosen without labels", loc="left")
-        for lab, c, ls in (("Jenkins, 4 sessions", C_MOTOR, "-"), ("audio, 2 monkeys × 3 seeds", C_AUDIO, "-"),
-                           ("speech", C_SPEECH, "-")):
-            ax.plot([], [], ls=ls, color=c, label=lab)
+        for lab, c, ls, al in (("monkey J, 4 sessions", C_MOTOR, "-", 0.8), ("monkeys I, L, 45 sessions", C_MOTOR, "-", 0.25),
+                               ("audio, 2 monkeys × 3 seeds", C_AUDIO, "-", 0.8), ("speech", C_SPEECH, "-", 1.0)):
+            ax.plot([], [], ls=ls, color=c, alpha=al, label=lab)
         ax.plot([], [], "o", color=INK, ms=3, label="label-free choice")
         ax.legend(loc="lower right", frameon=False, fontsize=5.3, handlelength=1.6, borderaxespad=0.1)
     else:
@@ -237,6 +242,13 @@ def _audio_gains():
     return rows
 
 
+def _motor1_gain():
+    m = json.load(open(Path(__file__).parent / "data" / "calibration_motor1.json")).values()
+    sw = np.mean([o["software"] for o in m])
+    return (f"monkeys I, L\n(real chip, {len(m)} sessions)", np.mean([o["chip_trained"] for o in m]) / sw,
+            np.mean([o["chip_refit"] for o in m]) / sw, C_MOTOR, True)
+
+
 def panel_gains(ax):
     W1 = json.load(open(R19 / "W1/refit.json"))
     rows = [
@@ -249,7 +261,10 @@ def panel_gains(ax):
         # 2026-11-28, soft reset (results_jenkins_soft): mean chip RMSE, trained 57.96 and refitted 54.59, against the
         # software network's 46.45 (test trials pooled, each from rest; the same method reproduces the hard-reset
         # networks' 52.09). Hard reset (results_deploy_jenkins_val) until then: 64.69 / 63.15 against 52.09
-        ("Jenkins M1\n(real chip, 4 sessions)", 46.45 / 57.96, 46.45 / 54.59, C_MOTOR, True),
+        ("monkey J\n(real chip, 4 sessions)", 46.45 / 57.96, 46.45 / 54.59, C_MOTOR, True),
+        # 2026-12-02: Motor (I)'s refitted readout (motor1_refit_soft) on the recorded chip spikes; velocity
+        # correlation over the software network's (calibration_motor1_software.py), mean over 45 sessions
+        _motor1_gain(),
     ]
     for i, (lab, a, b, c, real) in enumerate(rows):
         y = len(rows) - 1 - i

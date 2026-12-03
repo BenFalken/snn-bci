@@ -39,7 +39,8 @@ def panel(ax, s, col, ylabel, title, ref=None, chance=None):
         ax.bar(i, v.mean(), 0.66, color=style.COLOR[d], alpha=0.85 if d in style.HIGHLIGHT else 0.6, lw=0)
         if len(v) > 1:
             ax.scatter(np.full(len(v), i) + np.linspace(-0.14, 0.14, len(v)), v, s=7, color=style.INK, zorder=3, lw=0)
-        ax.text(i, v.mean() + 0.012, f"{v.mean():.2f}", ha="center", va="bottom", fontsize=5.8, color=style.INK)
+        ax.text(i, max(v.mean(), v.max()) + 0.025, f"{v.mean():.2f}", ha="center", va="bottom", fontsize=5.8,
+                color=style.INK)                            # above the highest seed dot
     for key, ls, lab in ((ref, "--", "true spectrogram"), ("loudness_only", ":", "loudness only")):
         if key is None:
             continue

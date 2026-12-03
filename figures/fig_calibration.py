@@ -1,22 +1,23 @@
 """
-Figure: why the chip network is calibrated, and the two calibrations (condenses fig_motor_events,
-fig_calibration_overview and fig_calibration_results into one figure).
+Figure: why the chip network is calibrated, and the two calibrations.
 
-  Why: the chip fires event by event (monkey J, M1 array, session 2009-09-16, one training reach; data the evaluation
-  never uses)
-    a  each layer's firing over time: the trained network (each step's input summed before any neuron fires), the
-       chip at the trained thresholds (x1) and with layer 1's threshold raised by the label-free factor (x3)
-    b  what each one decodes: the hand's velocity, the trained network, the chip at x1 (the saturated output
-       averages its preferred directions out) and at x3
+  Why: the chip fires event by event. Monkey J, the final soft-reset Speck SNN of session 2009-09-16 (the network that
+  ran on the devkit), one TYPICAL training reach: the session's training reach with the median peak hand speed (chosen
+  on the movement alone; training data, which the evaluation never uses)
+    a  every layer's spikes over the reach: the trained network (each step's input summed before any neuron fires),
+       the chip uncalibrated (x1) and the chip with layer 1's threshold raised by the label-free factor (x1.5)
+    b  the output layer's firing around peak hand speed, neuron by neuron
+    c  what each decodes: the hand's velocity, the trained network, the uncalibrated chip through the trained readout,
+       and the calibrated chip through the refitted linear readout that ran on the devkit
   The two calibrations, set once on training data
-    c  input end: agreement of the chip model's output with the trained network's own output against the factor, for
-       every deployed network that needed it; dots: the label-free choice
-    d  the same sweeps scored against the labels afterwards (no part of the choice)
-    e  output end: the chip's accuracy as a share of software with the trained readout and the refitted one, on the
-       real chip
+    d  input end: agreement of the chip model's output with the trained network's own output against the factor
+       (calibration_panels.sweeps)
+    e  output end: the real chip's accuracy as a share of software, trained readout and refitted
+       (calibration_panels.panel_gains)
 
     python3 fig_calibration.py [--recompute]      -> figures/fig_calibration.{pdf,svg,png}
 """
+from repo_paths import WORKSPACE  # noqa: E402
 import json
 import sys
 from pathlib import Path
@@ -33,54 +34,86 @@ CACHE = HERE / "data" / "calibration_motor_time.json"
 RED = "#c0392b"
 
 
+SESSION = "sub-Jenkins_ses-20090916_behavior+ecephys"
+SOFT = WORKSPACE / "motor_val_jenkins_soft"                 # the final soft-reset networks and their refitted readouts
+
+
+def layer_events(network, events, k1):
+    """snndec.chip.run_events with every layer's spikes kept (soft or hard reset, floor): a list of (T, n_l)."""
+    import sinabs.activation as sa
+    from snndec import chip
+    seq = chip.quantized_layers(network)
+    W = [m.weight.detach().numpy()[:, :, 0, 0] for m in seq if hasattr(m, "weight")]
+    neurons = [m for m in seq if not hasattr(m, "weight")]
+    scale = [k1] + [1.0] * (len(W) - 1)
+    thr = [float(n.spike_threshold) * k for n, k in zip(neurons, scale)]
+    floor = [float(n.min_v_mem) * k if n.min_v_mem is not None else -np.inf for n, k in zip(neurons, scale)]
+    soft = [isinstance(getattr(n, "reset_fn", None), sa.MembraneSubtract) for n in neurons]
+    v = [np.zeros(w.shape[0]) for w in W]
+    out = [np.zeros((len(events), w.shape[0])) for w in W]
+    for t, row in enumerate(events):
+        incoming = chip.event_order(row)
+        for li, w in enumerate(W):
+            fired = []
+            for i in incoming:
+                v[li] += w[:, i]
+                if soft[li]:
+                    kk = np.floor(np.maximum(v[li], 0) / thr[li]).astype(int)
+                    hot = np.flatnonzero(kk)
+                    for h in hot:
+                        fired.extend([h] * kk[h])
+                    v[li][hot] -= kk[hot] * thr[li]
+                else:
+                    hot = np.flatnonzero(v[li] >= thr[li])
+                    if len(hot):
+                        fired.extend(hot.tolist())
+                        v[li][hot] = 0.0
+                np.maximum(v[li], floor[li], out=v[li])
+            np.add.at(out[li][t], fired, 1)
+            incoming = fired
+    return out
+
+
 def compute():
-    """Each layer's spikes per neuron per step over one Jenkins training reach, three ways, and the decoded velocity."""
+    """Every layer's spikes over one typical Jenkins training reach, three ways, and what each decodes."""
     import torch
-    import fig_motor_events as me
+    sys.path.insert(0, str(HERE.parent)); sys.path.insert(0, str(HERE.parent / "chip"))
+    from snndec import chip, data
+    from snndec.convert import load
+    from paths import MOTOR_DATA
+    from motor_l1_sweep import decode
+    from motor_chip import refit_decode
     torch.set_num_threads(4)
-    subj_path, sess = me.CASES["jenkins_m1"]
-    k = me.factor("jenkins_m1", sess)
-    model, _ = me.load(str(me.PS / f"data/snn_checkpoints/{subj_path}/per_session_delay_binarized/{sess}/best_model_weights.pth"))
+    scalers = str(HERE.parent / "motor" / "snn_training" / "velocity_scalers.json")
+    k = next(float(l.split()[2]) for l in open(HERE.parent / "motor" / "speck_l1_factors_val_soft.txt")
+             if l.startswith("jenkins_m1") and l.split()[1] == SESSION)
+    model, _ = load(str(SOFT / "per_session_delay_soft_binarized_val" / SESSION / "best_model_weights.pth"))
     model.eval()
-    sdir = str(me.PS / f"data/snn_datasets/{subj_path}/mua/{sess}")
-    scale = me.data.velocity_scaler(sdir, me.SCALERS)
-    t = me.data.motor_split(sdir, "train", me.SCALERS)[0]
+    sdir = str(Path(MOTOR_DATA) / "snn_datasets" / "hkm" / "jenkins_m1" / "mua" / SESSION)
+    scale = data.velocity_scaler(sdir, scalers)
+    trials = data.motor_split(sdir, "train", scalers)
+    peak = [np.linalg.norm(data.unscale_velocity(t.y, *scale), axis=1).max() for t in trials]
+    ti = int(np.argsort(peak)[len(peak) // 2])                       # the reach with the median peak speed
+    t = trials[ti]
+    readout = SOFT / "refit" / f"{SESSION}_readout.npz"
     with torch.no_grad():
         y_ref = model(torch.as_tensor(t.x)[None])[0].numpy()
-        ev = me.chip.chip_events(model, model.input_events[0].numpy())
-        layers = {"trained": [s[0].numpy().mean(1).tolist() for s in model.layer_spikes]}
-        vel = {"truth": me.data.unscale_velocity(t.y, *scale)[:, 0].tolist(),
-               "trained": me.data.unscale_velocity(y_ref, *scale)[:, 0].tolist()}
-        for s in (1.0, k):
-            net = me.chip.discretized(me.chip.linear_stack(model, s), model.host.n_out)
-            cnt = me.layer_counts(net, ev, s)
-            assert np.array_equal(cnt[-1], me.chip.run_events(net, ev, (s,))), "layer_counts differs from run_events"
-            layers[f"x{s:g}"] = [c.mean(1).tolist() for c in cnt]
-            vel[f"x{s:g}"] = me.data.unscale_velocity(me.decode(model, cnt[-1]), *scale)[:, 0].tolist()
-        # every neuron's spikes, for the rasters, and the readout's view (its smoothed output population) each step
+        ev = chip.chip_events(model, model.input_events[0].numpy())
         full = {"trained": [s[0].numpy() for s in model.layer_spikes]}
+        vel = {"truth": data.unscale_velocity(t.y, *scale)[:, 0].tolist(),
+               "trained": data.unscale_velocity(y_ref, *scale)[:, 0].tolist()}
         for s in (1.0, k):
-            net = me.chip.discretized(me.chip.linear_stack(model, s), model.host.n_out)
-            full[f"x{s:g}"] = me.layer_counts(net, ev, s)
-        pops = {}
-        for key, cnt in full.items():
-            st, us = model.readout.init_state(1, "cpu"), []
-            ro = model.readout
-            d = torch.sigmoid(ro.decay_raw)
-            for r in cnt[-1]:
-                u = torch.as_tensor(r, dtype=torch.float32)[None]
-                for j in range(ro.stages):
-                    st["e"][j] = u if st["e"][j] is None else d * st["e"][j] + u
-                    u = st["e"][j]
-                us.append((u * (1 - d) ** ro.stages if ro.normalize else u)[0].numpy())
-            pops[key] = np.array(us)                                      # (T, 36): what the population head reads
-        np.savez_compressed(CACHE.with_suffix(".npz"),
-                            **{f"{key}_L{i}": np.clip(c, 0, 255).astype(np.uint8) for key, cs in full.items()
-                               for i, c in enumerate(cs)},
-                            **{f"{key}_pop": v for key, v in pops.items()},
-                            positions=model.readout.positions.numpy(), scale=np.array(scale, dtype=float))
-    return dict(session=sess, factor=k, widths=list(model.widths), layers=layers, velocity=vel,
-                input_events_per_step=float(ev.sum() / len(ev)))
+            net = chip.discretized(chip.linear_stack(model, s), model.host.n_out)
+            cnt = layer_events(net, ev, s)
+            assert np.array_equal(cnt[-1], chip.run_events(net, ev, (s,))), "layer_events differs from run_events"
+            full[f"x{s:g}"] = cnt
+        vel["x1"] = data.unscale_velocity(decode(model, full["x1"][-1]), *scale)[:, 0].tolist()      # trained readout
+        vel[f"x{k:g}"] = refit_decode(full[f"x{k:g}"][-1], readout)[:, 0].tolist()                # refitted, mm/s
+        vel[f"x{k:g}_trained_readout"] = data.unscale_velocity(decode(model, full[f"x{k:g}"][-1]), *scale)[:, 0].tolist()
+    np.savez_compressed(CACHE.with_suffix(".npz"), **{f"{key}_L{i}": np.clip(c, 0, 255).astype(np.uint8)
+                                                       for key, cs in full.items() for i, c in enumerate(cs)})
+    return dict(session=SESSION, reach=ti, reaches=len(trials), peak_speed=float(peak[ti]), factor=k,
+                widths=list(model.widths), velocity=vel, input_events_per_step=float(ev.sum() / len(ev)))
 
 
 def smooth(x, n=10):                                   # 40 ms box (10 steps of 4 ms), for display only
@@ -107,7 +140,7 @@ def main():
     KEYS = ("trained", "x1", kk)
     LAB = {"trained": "as trained", "x1": "chip, ×1", kk: f"chip, ×{k:g}"}
     LONG = {"trained": "as trained (each step's input summed first)",
-            "x1": "on the chip, ×1 (each input event fires at once)", kk: f"on the chip, layer 1 threshold ×{k:g}"}
+            "x1": "chip, uncalibrated: trained readout", kk: f"chip, layer 1 ×{k:g}: refitted readout"}
     COL = {"trained": style.MUTED, "x1": RED, kk: cp.STEP2}          # green: not the Jenkins orange of d-e
 
     style.apply()
@@ -121,7 +154,7 @@ def main():
                  bbox=dict(boxstyle="round,pad=0.3,rounding_size=0.3", fc=color, ec="none"))
 
     band(2, f"WHY · the chip fires event by event: monkey J, {R['input_events_per_step']:.0f} input events per 4 ms "
-            f"step, one training reach", RED)
+            f"step, a typical training reach (the median peak speed of {R['reaches']})", RED)
     # the shared legend, overhead
     for i, key in enumerate(KEYS):
         x = 8 + i * 62
@@ -169,40 +202,31 @@ def main():
         bot.set_xticks([-0.4, 0, 0.4]); bot.tick_params(labelsize=5.2, length=2)
         bot.set_xlabel("time from peak hand speed (s)", fontsize=5.8, labelpad=1)
 
-    # b: what the readout sees at peak speed: the x-group's 18 output neurons, by preferred velocity
-    pos = Z["positions"]
-    pref = data.unscale_velocity(pos[:, None].repeat(2, 1), *Z["scale"])[:, 0]
-    n = len(pos)
+    # b: the output layer around peak hand speed, neuron by neuron (mean spikes per 4 ms step over +-100 ms)
+    near = (tt >= tt[p] - 0.1) & (tt <= tt[p] + 0.1)
     yb = 82
     for r, key in enumerate(KEYS):
         ax = A(20, yb + r * 12.5, 62, 9.5)
-        g = Z[f"{key}_pop"][p].reshape(2, -1)[0]
-        ax.bar(pref, g / max(g.max(), 1e-12), width=(pref[1] - pref[0]) * 0.8, color=COL[key])
-        dec = R["velocity"][key][p]
-        hi = pref[-1] + 60
-        if v[p] <= hi:
-            ax.axvline(v[p], color=INK, lw=0.9, ls="--")
-        hand_off = v[p] > hi
-        ax.plot([dec], [1.18], marker="v", color=COL[key], ms=5, clip_on=False, mec="white", mew=0.4)
-        ax.set_xlim(pref[0] - 60, pref[-1] + 60)
-        ax.set_ylim(0, 1.05)
-        ax.set_yticks([])
+        g = Z[f"{key}_L{len(R['widths']) - 1}"][near].astype(float).mean(0)
+        ax.bar(np.arange(len(g)), g, width=0.8, color=COL[key])
+        ax.set_xlim(-0.8, len(g) - 0.2)
+        ax.set_ylim(0, None)
         ax.tick_params(labelsize=5.2, length=2)
         ax.text(1.01, 0.5, LAB[key], transform=ax.transAxes, fontsize=5.8, color=COL[key], va="center")
         if r < len(KEYS) - 1:
             ax.set_xticklabels([])
         if r == 0:
-            ax.set_title("What the readout sees at peak speed", loc="left", fontsize=7, pad=9)
-    ax.set_xlabel("each neuron's preferred velocity x (mm/s)", fontsize=5.8, labelpad=1)
+            ax.set_title("The output layer at peak hand speed", loc="left", fontsize=7, pad=3)
+        if r == 1:
+            ax.set_ylabel("spikes per step", fontsize=5.8, labelpad=1)
+    ax.set_xlabel(f"output neuron (of {len(g)})", fontsize=5.8, labelpad=1)
     axb0 = fig.axes[-3]
-    axb0.text(0.0, 1.0, "▼ decoded: the weighted mean of the neurons' preferred velocities  ·  the hand: "
-              f"{v[p]:,.0f} mm/s, beyond the range", transform=axb0.transAxes, fontsize=5.0, color=MUTED, va="bottom")
 
     # c: what each decodes
     c_ax = A(122, 82, 58, 34)
     c_ax.plot(tw, v[win], color=INK, lw=1.4, label="hand")
     for key in KEYS:
-        c_ax.plot(tw, np.array(R["velocity"][key])[win], color=COL[key], lw=1.0)
+        c_ax.plot(tw, np.array(R["velocity"][key])[win], color=COL[key], lw=1.0, label=LAB[key])
     c_ax.axvline(0, color="#000000", lw=0.4, ls=":", alpha=0.6)
     c_ax.set_xlim(-0.5, 0.5)
     c_ax.set_xlabel("time from peak hand speed (s)", fontsize=6)
@@ -221,7 +245,8 @@ def main():
                         (c_ax, "c", -0.24, 1.06), (d, "d", -0.26, 1.05), (f, "e", -0.08, 1.05)):
         ax.text(x, y, l, transform=ax.transAxes, fontsize=9, fontweight="bold", va="bottom")
     style.save(fig, HERE / "figures" / "fig_calibration")
-    print(f"wrote figures/fig_calibration; monkey J {R['session']}, x{k:g}, "
+    print(f"wrote figures/fig_calibration; monkey J {R['session']}, reach {R['reach']} of {R['reaches']} "
+          f"(peak {R['peak_speed']:.0f} mm/s), x{k:g}, "
           f"{R['input_events_per_step']:.0f} events/step; decoded at peak: " +
           ", ".join(f"{LAB[kk_]} {R['velocity'][kk_][p]:.0f}" for kk_ in KEYS) + f" (hand {v[p]:.0f}) mm/s")
 
