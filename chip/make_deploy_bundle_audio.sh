@@ -9,7 +9,7 @@
 source "${SLURM_SUBMIT_DIR:-$(cd "$(dirname "$0")" && pwd)}/../snnbci_env.sh"
 set -euo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
-TAG=${TAG:-final20}; COH=${COH:-$([ "${TAG:-final20}" = five ] && echo FIVEWORD_DAYNORM || echo ALLWORDS_VOCAB20_DAYNORM)}   # TAG=five COH=FIVEWORD_DAYNORM: the five-word task (speck_deploy_audio_five.zip)
+TAG=${TAG:-final20}; COH=${COH:-ALLWORDS_VOCAB20_DAYNORM}
 Z=speck_deploy_audio; [ "$TAG" = final20 ] || Z=speck_deploy_audio_$TAG
 DL="$SNNBCI_WORKSPACE"; AD="$SNNBCI_AUDITORY_DATA"; CAL="$DL/final_results/audio_$TAG"
 RUN=F20_FS3; RF=refit

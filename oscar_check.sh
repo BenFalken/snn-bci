@@ -2,7 +2,7 @@
 # What is running on Oscar for the paper, in priority order, and the one next step. From anywhere on Oscar:
 #   bash ~/snn-bci/oscar_check.sh            (VERBOSE=1: also every ladder run)
 # The one stage still running (2026-12-03): the component ladders, LADDER_A/_M/_S (ladder/README.md). Finished, one line:
-# the final 20-word and five-word audio LSNNs and the Motor (I) readout refit (chip/motor1_soft_refit.sbatch).
+# the final audio LSNN and the Motor (I) readout refit (chip/motor1_soft_refit.sbatch).
 # Earlier checks: git tags pre-cleanup-2026-12-01 and pre-cleanup-2026-12-03.
 source "$(dirname "$0")/snnbci_env.sh" >/dev/null 2>&1
 H=$SNNBCI_OSCAR_HOME; MD=$SNNBCI_OSCAR_MOTOR_DATA; REPO="$(cd "$(dirname "$0")" && pwd)"
@@ -26,8 +26,7 @@ echo "$LC" | grep -q "== audio: 18 of 18 done" && [ -s "$REPO/ladder/results/lad
 
 # ---- finished
 f20=$(ls -d "$H"/scratch/audio_final20_{Neil,Gomez}/*/done 2>/dev/null | wc -l | xargs)
-f5=$(ls -d "$H"/scratch/audio_five_{Neil,Gomez}/*/done 2>/dev/null | wc -l | xargs)
-echo "== done: audio LSNN, 20-word ($f20 of 12) and five-word ($f5 of 6); Motor (I) readout refit"
+echo "== done: audio LSNN ($f20 of 12); Motor (I) readout refit"
 
 echo
 echo "== next"

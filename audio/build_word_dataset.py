@@ -1,7 +1,7 @@
 """
 build_word_dataset.py
 
-Generalized version of build_five_word_dataset.py -- detects and
+Detects and
 transcribes speech epochs against the FULL 20-word vocabulary used
 anywhere in Heelan et al. (2019) (their 17-word training set plus 3
 single-trial-only generalization words: "two", "cool", "victory"), so a

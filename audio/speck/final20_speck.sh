@@ -9,7 +9,7 @@
 source "$(cd "$(dirname "$0")" && pwd)/../../snnbci_env.sh"
 set -o pipefail
 SD=$(cd "$(dirname "$0")/../.." && pwd); cd "$SD"
-AD=$SNNBCI_AUDITORY_DATA; COH=${COH:-$([ "${TAG:-final20}" = five ] && echo FIVEWORD_DAYNORM || echo ALLWORDS_VOCAB20_DAYNORM)}; TAG=${TAG:-final20}   # TAG=five COH=FIVEWORD_DAYNORM: the five-word task
+AD=$SNNBCI_AUDITORY_DATA; COH=${COH:-ALLWORDS_VOCAB20_DAYNORM}; TAG=${TAG:-final20}
 OUT=$SNNBCI_WORKSPACE/final_results/audio_${TAG}; mkdir -p "$OUT"
 LIST=audio/speck/runs_final20_speck.txt
 for m in ${MONKEYS:-Neil Gomez}; do
