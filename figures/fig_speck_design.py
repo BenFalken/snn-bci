@@ -368,6 +368,31 @@ def draw_header(ax):
     return dy + dh
 
 
+def core_box(ax, x, y, w, h):
+    """The Speck SNN's four memory mechanisms, each under the LSNN mechanism it stands in for (orange): input delays for
+    synaptic filters, soft reset for recurrence, a fast and a slow path for the adaptive threshold, and a readout of
+    every layer for the LSNN's readout of both layers."""
+    box(ax, x, y, w, h, "white", ec=SPECK, lw=0.7, r=1.8, z=2)
+    heads = [("input delays", "like the LSNN's synaptic filters"),
+             ("soft reset", "like recurrence: the remainder is kept"),
+             ("fast and slow paths (speech)", "like the adaptive threshold"),
+             ("every layer read (speech)", "like the LSNN's readout of both layers")]
+    pw = (w - 6.0 - 3 * 4.0) / 4
+    for k, (head, sub) in enumerate(heads):
+        px = x + 3.0 + k * (pw + 4.0)
+        txt(ax, px, y + 1.8, head, size=5.6, weight="bold", color=SPECK_D)
+        txt(ax, px, y + 4.6, sub, size=4.6, color=LSNN)
+        gx, gy, gw, gh = px + 0.3, y + 8.0, pw * 0.86, h - 9.6
+        if k == 0:
+            di.delay_copies(ax, gx + 5.0, gy, gw - 5.0, gh)
+        elif k == 1:
+            di.soft_reset_trace(ax, gx, gy, gw, gh)
+        elif k == 2:
+            di.fast_slow(ax, gx + 7.0, gy, gw - 7.0, gh)
+        else:
+            di.layer_readouts(ax, gx, gy, gw * 0.8, gh)
+
+
 def main():
     style.apply()
     plt.rcParams["font.sans-serif"] = ["Arial", "Arial Unicode MS", "DejaVu Sans"]   # true bold, arrow glyphs
@@ -378,22 +403,24 @@ def main():
     ax.axis("off")
 
     sy = 1.0
-    rows, y = {}, sy + 9.0
+    cy, ch = sy + 1.5, 24.0
+    rows, y = {}, cy + ch + 11.0
     for k, h in (("enc", 14.1), ("bud", 10.0), ("mem", 11.0), ("chip", 21.5), ("read", 13.0)):
         rows[k] = (y, h)
         y += h + 1.6
     sh = y + 0.4 - sy
     box(ax, 0.5, sy, W - 1.0, sh, SPECK_T, r=2.5, z=0)
-    txt(ax, 1.2, sy + 2.2, "Speck SNN", size=8.2, weight="bold", color=SPECK_D)
-    for i, (name, _, _) in enumerate(TASKS):
-        txt(ax, X(i) + 2.2, sy + 2.4, name, size=7.2, weight="bold")
+    txt(ax, 1.2, cy + 0.8, "Speck\nSNN", size=8.2, weight="bold", color=SPECK_D)
+    core_box(ax, GUT, cy, W - GUT - 1.5, ch)
     gl = dict(enc="Input", bud="Input budget", mem="Memory", chip="On the chip", read="Host readout")
     for k, a in gl.items():
         txt(ax, 1.2, rows[k][0] + 0.2, a, size=6.0, weight="bold")
-    top, bot = rows["enc"][0] - 2.4, rows["read"][0] + rows["read"][1] + 1.2
+    top, bot = rows["enc"][0] - 7.0, rows["read"][0] + rows["read"][1] + 1.2
     for i, s in enumerate(SPECK_COLS):
         x = X(i)
+        arrow(ax, x + CW / 2, cy + ch, x + CW / 2, top - 0.3, color=SPECK)
         box(ax, x, top, CW, bot - top, CARD, ec=CARD_E, lw=0.5, r=1.6, z=1)
+        txt(ax, x + 2.0, top + 1.6, TASKS[i][0], size=7.0, weight="bold")
         for k in ("bud", "mem", "chip", "read"):
             ax.plot([x + 2.0, x + CW - 2.0], [rows[k][0] - 1.0] * 2, color="#eceef2", lw=0.5, zorder=2)
         # input: the events, and what is done to them first

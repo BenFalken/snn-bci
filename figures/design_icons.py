@@ -409,3 +409,135 @@ def recurrence_snapshots(ax, x, y, w, h, color=LSNN, n=4):
     t(ax, xb + 4.5, (ya[0] + ya[-1]) / 2, "input", size=4.4, color=MUTED, va="center")
     t(ax, xa, y + h - 2.2, "step t − 1", size=4.4, color=INK, ha="center")
     t(ax, xb, y + h - 2.2, "step t", size=4.4, color=INK, ha="center")
+
+
+def recurrence_fan(ax, x, y, w, h, color=LSNN, n=8, src=2, seed=3):
+    """One recurrent layer at one step: input flows in from the left (grey) into a column of neurons (filled = spiked);
+    one example neuron's spike leaves to the right and fans back into every neuron of the same layer (orange curves:
+    the recurrence, felt at the next step), and the layer's spikes flow out to the right (grey), completing the
+    cycle."""
+    from matplotlib.path import Path
+    rng = np.random.default_rng(seed)
+    top, bot = y + 1.0, y + h - 1.0
+    ys = [top + j * (bot - top) / (n - 1) for j in range(n)]
+    r = min(0.55, (bot - top) / (n - 1) * 0.40)
+    xc = x + w * 0.30                                     # the column
+    xi0, xo1 = x + 1.0, x + w - 0.4                       # input starts, output ends
+    fired = set(rng.choice(n, 3, replace=False).tolist()) | {src}
+    for yy in ys:                                         # input in, output out
+        arr(ax, (xi0 + 2.2, yy), (xc - r - 0.15, yy), color=FAINT, lw=0.4, head=1.1)
+        arr(ax, (xc + r + 0.1, yy), (xo1, yy), color="#c9ccd3", lw=0.4, head=1.1)
+    for j, yy in enumerate(ys):
+        ax.add_patch(Circle((xc, yy), r, fc=color if j in fired else "white",
+                            ec=LSNN_D if j == src else color, lw=0.9 if j == src else 0.5, zorder=8))
+    # the example neuron's spike: out to the right, then back into every neuron of the layer
+    xa, ya = xc + r, ys[src]
+    span = (xo1 - xc) * 0.62                               # the widest curve's reach
+    reach = [span * (0.30 + 0.70 * abs(j - src) / max(src, n - 1 - src)) for j in range(n)]
+    for j, yb in enumerate(ys):
+        d = reach[j] if j != src else 1.8
+        if j == src:                                      # a small loop back into itself
+            p = [(xa, ya), (xa + d, ya - 1.6), (xa + d, ya + 1.6), (xa + 0.12, ya + 0.35)]
+        else:
+            p = [(xa, ya), (xa + d, ya), (xa + d, yb), (xc + r + 0.12, yb)]
+        ax.add_patch(FancyArrowPatch(path=Path(p, [Path.MOVETO, Path.CURVE4, Path.CURVE4, Path.CURVE4]),
+                                     arrowstyle="-|>,head_length=0.5,head_width=0.28", color=color, lw=0.5,
+                                     alpha=0.9, zorder=7, shrinkA=0, shrinkB=0))
+    t(ax, xi0, (top + bot) / 2, "input", size=4.2, color=MUTED, ha="left", va="center", rotation=90)
+    t(ax, xo1 + 0.3, (top + bot) / 2, "out", size=4.2, color=MUTED, ha="left", va="center", rotation=90)
+
+
+# ---------------------------------------------------------------- 2026-12-03: the Speck SNN's memory mechanisms
+def delay_copies(ax, x, y, w, h, color=style.COLOR["speck"], delays=(0.0, 0.16, 0.40, 0.80), seed=5):
+    """Input delays: one channel's events (top row) and its delayed copies, each shifted right by its delay, so that a
+    neuron sees the channel's past at several lags at once (the Speck SNN's counterpart of the synaptic filters)."""
+    rng = np.random.default_rng(seed)
+    ev = np.sort(rng.choice(np.arange(2, 40), 6, replace=False)) / 100.0      # event times (fraction of w)
+    n = len(delays)
+    for k, d in enumerate(delays):
+        yy = y + 0.8 + k * (h - 1.6) / (n - 1)
+        ax.plot([x, x + w], [yy, yy], color="#e3e6ec", lw=0.5, zorder=6)
+        for e in ev:
+            if e + d < 1.0:
+                ax.plot([x + w * (e + d)] * 2, [yy - 0.75, yy + 0.75], color=color, lw=0.8,
+                        alpha=1.0 - 0.18 * k, zorder=8)
+    for k, lab in enumerate(("0", "40", "100", "200 ms")[:n]):           # Motor's delays, as an example
+        t(ax, x - 0.6, y + 0.8 + k * (h - 1.6) / (n - 1), lab, size=3.9, ha="right", va="center")
+
+
+def soft_reset_trace(ax, x, y, w, h, color=style.COLOR["speck"]):
+    """Soft reset: a membrane with no leak climbs with its input; at threshold it spikes and loses only the threshold,
+    so the remainder (orange bracket) carries into the next step; inhibition is floored at -3 thresholds' worth."""
+    inp = [0.45, 0.4, 0.5, 0.55, 0.3, -0.5, -0.6, -0.4, 0.5, 0.7, 0.6, 0.45, 0.5]
+    v, vs, spk = 0.0, [0.0], []
+    for k, u in enumerate(inp):
+        v = max(v + u, -0.9)
+        if v >= 1.0:
+            spk.append(k + 1)
+            vs.append(v)
+            v -= 1.0
+        vs.append(v)
+    T = len(inp) + 1
+    X = lambda k: x + w * k / T
+    Y = lambda u: y + h * 0.18 + (1.25 - u) / 2.3 * h * 0.82
+    ax.plot([X(0), X(T)], [Y(1.0)] * 2, color=PLAIN, lw=0.5, ls=(0, (2, 1.4)), zorder=7)       # threshold
+    ax.plot([X(0), X(T)], [Y(-0.9)] * 2, color=PLAIN, lw=0.5, ls=(0, (0.6, 1.0)), zorder=7)   # floor
+    t(ax, X(0), Y(1.0) - 0.3, "threshold", size=3.9, ha="left", va="bottom")
+    t(ax, X(T), Y(-0.9) + 0.3, "floor", size=3.9, ha="right", va="top")
+    xs, ys, k = [X(0)], [Y(0.0)], 0
+    j = 1
+    for i, u in enumerate(inp):                        # steps, with a vertical drop at each spike
+        k += 1
+        xs.append(X(k)); ys.append(Y(vs[j])); j += 1
+        if k in spk:
+            xs.append(X(k)); ys.append(Y(vs[j])); j += 1
+    ax.plot(xs, ys, color=color, lw=0.9, zorder=8)
+    for s in spk:                                      # spikes above, and the kept remainder
+        ax.plot([X(s)] * 2, [y, y + 1.3], color=INK, lw=0.6, zorder=8)
+    s = spk[0]
+    j = 1 + s + spk.index(s)                            # index of the post-reset value
+    ax.plot([X(0), X(T)], [Y(0.0)] * 2, color="#e3e6ec", lw=0.5, zorder=6)                  # zero
+    xb = X(s) + 0.6
+    ax.plot([xb, xb + 0.4, xb + 0.4, xb], [Y(0.0), Y(0.0), Y(vs[j]), Y(vs[j])], color=LSNN_D, lw=0.6, zorder=9)
+    t(ax, xb + 0.7, (Y(0.0) + Y(vs[j])) / 2, "kept", size=3.9, color=LSNN_D, va="center")
+
+
+def fast_slow(ax, x, y, w, h, fast=(0.0, 0.5), slow=(0.0, 1.2), cf=style.COLOR["speck"], cs="#d9a640"):
+    """Two paths on one chip: A + B read the last 0.5 s (fast), C the top features up to 1.2 s back (slow), as the
+    LSNN's adaptive thresholds hold a slower trace of past firing alongside its faster neurons."""
+    T = 1.3
+    X = lambda s: x + w - w * s / T                     # time runs right to left: now at the right
+    for k, ((a, b), c, lab) in enumerate(((fast, cf, "A + B  fast"), (slow, cs, "C  slow"))):
+        yy = y + 1.6 + k * (h - 3.2) * 0.62
+        ax.add_patch(Rectangle((X(b), yy - 0.9), X(a) - X(b), 1.8, fc=c, ec="none", alpha=0.85, zorder=7))
+        t(ax, X(b) - 0.6, yy, lab, size=4.4, color=INK, ha="right", va="center")
+    ya = y + h - 0.6
+    ax.plot([X(T), X(0)], [ya, ya], color=FAINT, lw=0.5, zorder=6)
+    for s, lab in ((0, "0"), (0.5, "0.5"), (1.2, "1.2 s")):
+        ax.plot([X(s)] * 2, [ya, ya - 0.5], color=FAINT, lw=0.5, zorder=6)
+        t(ax, X(s), ya + 0.2, lab, size=3.9, ha="center", va="top")
+
+
+def layer_readouts(ax, x, y, w, h, color=style.COLOR["speck"], n=3):
+    """Every layer read: each layer's spikes leave a trace on the host (green), and the readout sums them, so the output
+    mixes what the shallow and deep layers hold, over overlapping timescales."""
+    hx = x + w - 1.0
+    cx = np.linspace(x + 1.0, x + w * 0.52, n)
+    yc = y + h * 0.62
+    for i, c in enumerate(cx):
+        hh = h * (0.32 + 0.12 * (i == 1))
+        if i:
+            ax.plot([cx[i - 1] + 0.6, c - 0.6], [yc, yc], color=FAINT, lw=0.5, zorder=6)
+        ax.add_patch(Rectangle((c - 0.6, yc - hh / 2), 1.2, hh, fc=color, ec="none", zorder=7))
+        yb = y + 0.6 + i * 0.0
+        ax.plot([c, c], [yc - hh / 2, y + 0.9], color=HOST, lw=0.5, zorder=6)
+    ax.plot([cx[0], hx - 1.2], [y + 0.9, y + 0.9], color=HOST, lw=0.5, zorder=6)
+    ax.add_patch(Rectangle((hx - 1.2, y + 0.2), 1.4, h - 1.2, fc=HOST, ec="none", zorder=7))
+    t(ax, hx - 0.5, y + h - 0.7, "host", size=3.9, color=HOST, ha="center", va="top")
+    # a trace per layer, decaying, drawn between the network and the host
+    tt = np.linspace(0, 1, 40)
+    x0, x1 = x + w * 0.58, hx - 2.0
+    for i in range(n):
+        yy = y + 2.4 + i * (h - 3.6) / n
+        v = np.exp(-tt * (2.5 + 2 * i)) * 0.9
+        ax.plot(x0 + (x1 - x0) * tt, yy + 1.2 - 1.6 * v, color=color, lw=0.6, alpha=0.5 + 0.25 * i, zorder=7)

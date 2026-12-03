@@ -140,7 +140,7 @@ def input_panel(ax, x, y0, c, i):
 def core_box(ax, x, y, w, h):
     """The four mechanisms every task shares."""
     box(ax, x, y, w, h, "white", ec=LSNN, lw=0.7, r=1.8, z=2)
-    heads = ["recurrent layers", "90:10 adaptive to fixed threshold", "adaptive threshold", "synaptic filters"]
+    heads = ["recurrent layer", "90:10 adaptive to fixed threshold", "adaptive threshold", "synaptic filters"]
     pw = (w - 6) / 4
     gh = h - 7.2
     # each drawing's width (mm), then equal gaps between them across the box
@@ -153,7 +153,7 @@ def core_box(ax, x, y, w, h):
         txt(ax, px, y + 1.8, head, size=5.6, weight="bold", color=LSNN_D)
         gx, gy, gh = px + 0.5, y + 5.6, h - 7.2
         if k == 0:
-            di.recurrence_steps(ax, gx, gy, widths[0] + 2.0, gh)   # its columns end 3 mm inside
+            di.recurrence_fan(ax, gx, gy - 0.6, widths[0] - 6.0, gh + 1.0)   # one layer: in, the fan back, out
         elif k == 1:
             di.alif_grid(ax, gx, gy, gh, gh)
             ax.add_patch(plt.Circle((gx + gh + 2.2, gy + 2.0), 0.6, fc=LSNN, ec=LSNN, lw=0.5, zorder=8))
