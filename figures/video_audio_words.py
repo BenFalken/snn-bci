@@ -46,12 +46,16 @@ SYLLABLES = {"two": 1, "zoo": 1, "moo": 1, "cool": 1, "good": 1, "tree": 1, "fue
              "bloop": 1, "pop": 1, "goop": 1}
 
 
-def test_words(paths, n, seed=0, every=False, pick=None, per_word=1):
+def test_words(paths, n, seed=0, every=False, pick=None, per_word=1, utterances=None):
     """(word, date, first row, end row) in the test window rows: one instance per word, n words in random order; with
     every, all test instances, short words first (by syllables, then alphabetically); with pick (a list of words), the
     first per_word instances (in the fixed random order) of each picked word, in the order given."""
     rows = [r for r in csv.DictReader(open(paths.prep / "epochs.csv")) if r["split"] == "test"]
     base = min(int(r["frame_start"]) for r in rows) - g.SAMPLES_BEFORE      # window i targets frame i + 8
+    if utterances:                                   # these test utterances (<word>_<date>_<epoch_idx>), in this order
+        by = {f"{r['word']}_{r['date']}_{r['epoch_idx']}": r for r in rows}
+        return [(by[u]["word"], by[u]["date"], int(by[u]["frame_start"]) - g.SAMPLES_BEFORE - base,
+                 int(by[u]["frame_end"]) - g.SAMPLES_BEFORE - base) for u in utterances]
     n_test = len(np.load(paths.pipeline / "window_targets_test.npy", mmap_mode="r"))
     rng = np.random.default_rng(seed)
     first = {}
@@ -92,6 +96,8 @@ def main():
     pa.add_argument("--all", action="store_true", help="every test instance of every word, short words first")
     pa.add_argument("--pick", default=None, help="comma-separated words to show, in this order (e.g. the "
                     "multisyllabic ones: banana,sequence,quality,victory,reflection,laboratory)")
+    pa.add_argument("--utterances", default=None, help="comma-separated test utterances (<word>_<date>_<epoch_idx>, as in "
+                    "data/audio_intelligibility.csv), shown in this order")
     pa.add_argument("--per-word", type=int, default=1, help="with --pick: test instances shown per word")
     pa.add_argument("--within", action="store_true",
                     help="GRU and LSTM lanes, each scored by spectral match within the word's sound (fidelity figure panel c)")
@@ -152,7 +158,8 @@ def main():
     tmp = tempfile.mkdtemp(prefix="paper_audio_words_video_")
     clips = []
     for i, (word, date, wa, wb) in enumerate(test_words(paths, a.words, every=a.all,
-                                                     pick=a.pick.split(",") if a.pick else None, per_word=a.per_word)):
+                                                     pick=a.pick.split(",") if a.pick else None, per_word=a.per_word,
+                                                     utterances=a.utterances.split(",") if a.utterances else None)):
         if a.within:
             s, e, mask = first_utterance(targets, wa, wb, CLIP)
             scores = {n: cf.spectral_r(targets[s:e][mask], preds[n][s:e][mask]) for n, _ in lanes}

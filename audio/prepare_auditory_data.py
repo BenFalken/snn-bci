@@ -331,8 +331,8 @@ def process_session(path, paths, session_tag, n_qc_trials=5):
     n_ch = spikes.shape[1]
     cols, thr, all_crossings = [], np.zeros(n_ch), []
     for ch in range(n_ch):
-        f = bandpass_elliptic(spikes[:, ch].astype(np.float64), fs)
-        thr[ch] = compute_negative_thresholds(f[:, None])[0]
+        f = bandpass_elliptic(spikes[:, ch].astype(np.float64), fs, low=BANDPASS_LOW_HZ, high=BANDPASS_HIGH_HZ)
+        thr[ch] = compute_negative_thresholds(f[:, None], threshold_factor=THRESHOLD_FACTOR)[0]
         c, x = bin_spike_counts(f[:, None], fs, thr[ch:ch + 1])
         cols.append(c[:, 0])
         all_crossings.append(x[0])
@@ -385,7 +385,15 @@ def main():
         "--n-qc-trials", type=int, default=5,
         help="Number of candidate speech epochs to render unified QC figures for",
     )
+    parser.add_argument("--bandpass-low", type=float, default=BANDPASS_LOW_HZ)
+    parser.add_argument("--bandpass-high", type=float, default=BANDPASS_HIGH_HZ)
+    parser.add_argument("--threshold-factor", type=float, default=THRESHOLD_FACTOR,
+                        help="x the MAD noise level; Heelan et al.'s chosen setting (their supplementary video): 2.0, "
+                             "with a 500-2000 Hz bandpass")
     args = parser.parse_args()
+    globals().update(BANDPASS_LOW_HZ=args.bandpass_low, BANDPASS_HIGH_HZ=args.bandpass_high,
+                     THRESHOLD_FACTOR=args.threshold_factor)
+    print(f"bandpass {args.bandpass_low:g}-{args.bandpass_high:g} Hz, threshold {args.threshold_factor:g} x noise")
 
     paths = PipelinePaths.from_args(args)
     print(f"Processing {paths.label()}")
