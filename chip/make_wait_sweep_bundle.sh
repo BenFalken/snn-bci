@@ -22,18 +22,18 @@ git -C "$REPO" log -1 --format='%h %s' > "$T/VERSION"
 : > "$T/motor1/sessions.txt"
 { awk '!/^#/ && $1 == "indy" {print $1, $2, $3}' "$F" | awk 'NR % 4 == 1'
   awk '!/^#/ && $1 == "loco" {print $1, $2, $3}' "$F" | awk 'NR % 3 == 1'; } | while read -r subj S k; do
-  mkdir -p "$T/motor1/$S"
-  cp "$DL/motor_val_soft/per_session_delay_soft_binarized_val/$S/best_model_weights.pth" "$T/motor1/$S/"
-  rsync -a "$MD/bmi/$subj/mua/$S/train" "$T/motor1/$S/"
-  echo "$S $k" >> "$T/motor1/sessions.txt"
+  mkdir -p "$T/motor1/ckpt/$S" "$T/motor1/data/bmi/$subj/mua/$S"           # the path names the experiment and subject
+  cp "$DL/motor_val_soft/per_session_delay_soft_binarized_val/$S/best_model_weights.pth" "$T/motor1/ckpt/$S/"
+  rsync -a "$MD/bmi/$subj/mua/$S/train" "$T/motor1/data/bmi/$subj/mua/$S/"
+  echo "$S $k bmi/$subj" >> "$T/motor1/sessions.txt"
 done
 # Motor (II)
 : > "$T/motor2/sessions.txt"
 awk '$1 == "jenkins_m1" {print $2, $3}' "$F" | while read -r S k; do
-  mkdir -p "$T/motor2/$S"
-  cp "$DL/motor_val_jenkins_soft/per_session_delay_soft_binarized_val/$S/best_model_weights.pth" "$T/motor2/$S/"
-  rsync -a "$MD/hkm/jenkins_m1/mua/$S/train" "$T/motor2/$S/"
-  echo "$S $k" >> "$T/motor2/sessions.txt"
+  mkdir -p "$T/motor2/ckpt/$S" "$T/motor2/data/hkm/jenkins_m1/mua/$S"
+  cp "$DL/motor_val_jenkins_soft/per_session_delay_soft_binarized_val/$S/best_model_weights.pth" "$T/motor2/ckpt/$S/"
+  rsync -a "$MD/hkm/jenkins_m1/mua/$S/train" "$T/motor2/data/hkm/jenkins_m1/mua/$S/"
+  echo "$S $k hkm/jenkins_m1" >> "$T/motor2/sessions.txt"
 done
 cp "$REPO/motor/snn_training/velocity_scalers.json" "$T/"
 
@@ -73,9 +73,10 @@ case "$what" in
     $PY -c "import samna; print('samna', samna.__version__); print('devices:', [d.device_type_name for d in samna.device.get_unopened_devices()])"
     cat VERSION ;;
   motor1|motor2)
-    while read -r S k; do
+    while read -r S k subj; do
       log "$what $S (layer 1 x$k)"
-      $PY -W ignore $WS motor --session "$what/$S" --ckpt "$what/$S/best_model_weights.pth" --scalers velocity_scalers.json \
+      $PY -W ignore $WS motor --session "$B/$what/data/$subj/mua/$S" --ckpt "$what/ckpt/$S/best_model_weights.pth" \
+          --scalers velocity_scalers.json \
           --scale "$k" --waits $WAITS --out "results/$what/$S.json"
     done < "$what/sessions.txt" ;;
   audio)
