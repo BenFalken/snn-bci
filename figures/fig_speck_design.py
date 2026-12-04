@@ -576,28 +576,33 @@ def ring_buffer(ax, x, y, w, h, taps=(0, 5, 12, 25), ms=(0, 40, 100, 200), seed=
 
 
 def core_box(ax, x, y, w, h):
-    """The Speck SNN's four memory mechanisms, each under the LSNN mechanism it stands in for (orange): input delays for
-    synaptic filters, soft reset for recurrence, a fast and a slow path for the adaptive threshold, and a readout of
-    every layer for the LSNN's readout of both layers."""
+    """The Speck SNN's four memory mechanisms, in the order of the LSNN figure's top row, so that each sits roughly under
+    the LSNN mechanism it stands in for: soft reset (recurrence), every layer read (the LSNN reads both layers), the
+    fast and slow paths (the adaptive threshold) and the input delays (synaptic filters). Each carries a note,
+    "Inspired by:" and that mechanism in the LSNN's colour."""
     box(ax, x, y, w, h, "white", ec=SPECK, lw=0.7, r=1.8, z=2)
-    heads = [("input delays", "like the LSNN's synaptic filters"),
-             ("soft reset", "like recurrence: the remainder is kept"),
-             ("fast and slow paths (speech)", "like the adaptive threshold"),
-             ("every layer read (speech)", "like the LSNN's readout of both layers")]
+    heads = [("soft reset", "recurrence"),
+             ("every layer read (speech)", "readout of both layers"),
+             ("fast and slow paths (speech)", "adaptive threshold"),
+             ("input delays", "synaptic filters")]
     pw = (w - 6.0 - 3 * 4.0) / 4
-    for k, (head, sub) in enumerate(heads):
+    rend = ax.figure.canvas.get_renderer()
+    inv = ax.transData.inverted()
+    for k, (head, src) in enumerate(heads):
         px = x + 3.0 + k * (pw + 4.0)
         txt(ax, px, y + 1.8, head, size=5.6, weight="bold", color=SPECK_D)
-        txt(ax, px, y + 4.6, sub, size=4.6, color=LSNN)
+        lead = txt(ax, px, y + 4.6, "Inspired by: ", size=4.6, color=MUTED)
+        x_end = inv.transform(lead.get_window_extent(rend).get_points())[1, 0]
+        txt(ax, x_end, y + 4.6, src, size=4.6, color=LSNN, weight="bold")
         gx, gy, gw, gh = px + 0.3, y + 8.0, pw * 0.86, h - 9.6
         if k == 0:
-            ring_buffer(ax, gx, gy, pw - 1.0, gh + 0.6)
-        elif k == 1:
             di.soft_reset_trace(ax, gx, gy, gw, gh)
+        elif k == 1:                                   # as the speech network on the chip, below: every layer read
+            every_layer_read(ax, gx + 1.0, gy - 0.4, gw * 0.75, gh + 1.2)
         elif k == 2:
             fast_slow_paths(ax, gx, gy + 0.2, gw, gh + 0.6)
-        else:                                          # as the speech network on the chip, below: every layer read
-            every_layer_read(ax, gx + 1.0, gy - 0.4, gw * 0.75, gh + 1.2)
+        else:
+            ring_buffer(ax, gx, gy, pw - 1.0, gh + 0.6)
 
 
 def main():
