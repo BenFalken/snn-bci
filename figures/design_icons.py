@@ -477,7 +477,9 @@ def soft_reset_trace(ax, x, y, w, h, color=style.COLOR["speck"]):
     threshold and keeping the rest. The charge above and below zero is shaded (0.3), so each spike's subtraction shows."""
     inp = ([0.28, 0.22, -0.12, 0.30, 0.18, -0.08, 0.30, 0.24]          # build-up, with some inhibition, to a spike
            + [-0.45, -0.5, -0.45, -0.3, -0.2, -0.1, 0.0, -0.05, 0.0, 0.05, 0.0]   # a long inhibition, at the floor
-           + [0.72, 0.7, 0.68, 0.62, 0.7, 0.66, 0.6, 0.7, 0.64])               # strong input: a train of spikes
+           + [0.72, 0.7, 0.68,                                              # strong input: a spike,
+              0.2, -0.15, 0.24, -0.1, 0.18, -0.12, 0.22, 0.45,                  # jittery, below threshold, a spike,
+              0.28, -0.12, 0.2, -0.14, 0.26, -0.08, 0.22, 0.5, 0.12])           # jittery again, and a last spike
     floor, thr = -0.9, 1.0
     v, xs, vs, spk = 0.0, [0.0], [0.0], []
     for k, u in enumerate(inp):
@@ -501,11 +503,6 @@ def soft_reset_trace(ax, x, y, w, h, color=style.COLOR["speck"]):
     t(ax, X(T), Y(floor) + 0.3, "floor", size=3.9, ha="right", va="top")
     for k, _ in spk:                                       # the spikes, above
         ax.plot([X(k)] * 2, [y, y + 1.3], color=INK, lw=0.6, zorder=8)
-    k, vtop = spk[2]                                       # one subtraction, bracketed: the remainder kept
-    xb = X(k) + 0.35
-    ax.plot([xb, xb + 0.35, xb + 0.35, xb], [Y(0.0), Y(0.0), Y(vtop - thr), Y(vtop - thr)], color=LSNN_D, lw=0.6,
-            zorder=9)
-    t(ax, xb + 0.55, (Y(0.0) + Y(vtop - thr)) / 2, "kept", size=3.9, color=LSNN_D, va="center")
 
 
 def fast_slow(ax, x, y, w, h, fast=(0.0, 0.5), slow=(0.0, 1.2), cf=style.COLOR["speck"], cs="#d9a640"):

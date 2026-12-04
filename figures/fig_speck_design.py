@@ -533,6 +533,48 @@ def every_layer_read(ax, x, y, w, h, sizes=(512, 128, 256, 64)):
                     a_head=0.9, head=0.9, z=6)
 
 
+def ring_buffer(ax, x, y, w, h, taps=(0, 5, 12, 25), ms=(0, 40, 100, 200), seed=7):
+    """The host's ring buffer (after fig_speck_pipeline.py, in the chip's colours): each channel's last 200 ms of 0/1
+    events, one column written per 4 ms step; every step, the columns at the delays (now, 40, 100, 200 ms back) are
+    read out side by side as the chip's input lines."""
+    rng = np.random.default_rng(seed)
+    ny, nx = 6, 26
+    buf = rng.random((ny, nx)) < 0.16
+    bw, bh = w * 0.56, h - 4.4                             # the buffer
+    bx, by = x, y + 2.4
+    cw, ch = bw / nx, bh / ny
+    shades = ["#6e4a00", "#9c6b00", "#c9921c", "#e3bd5f"]  # now -> 200 ms back
+    for j in range(ny):
+        for i in range(nx):
+            ax.add_patch(Rectangle((bx + i * cw + 0.06, by + j * ch + 0.06), cw - 0.12, ch - 0.12,
+                                   fc=SPECK if buf[j, i] else "#f3ecda", ec="none", zorder=5))
+    for d, m, c in zip(taps, ms, shades):                  # the taps: newest at the right
+        xc = bx + (nx - 1 - d) * cw
+        ax.add_patch(Rectangle((xc, by), cw, bh, fill=False, ec=c, lw=0.8, zorder=6))
+        txt(ax, xc + cw / 2, by - 0.25, f"{m} ms" if m == ms[-1] else f"{m}", size=3.8, color=c, ha="center",
+            va="bottom")
+    txt(ax, bx + bw / 2, by + bh + 0.35, "ring buffer (host)", size=3.9, color=MUTED, ha="center")
+    # the tapped columns, side by side: the chip's input lines
+    ix = bx + bw + 2.6
+    iw = cw * 1.2
+    for k, (d, c) in enumerate(zip(taps, shades)):
+        col = buf[:, nx - 1 - d]
+        x0 = ix + k * (iw + 0.55)
+        for j in range(ny):
+            ax.add_patch(Rectangle((x0 + 0.05, by + j * ch + 0.06), iw - 0.1, ch - 0.12,
+                                   fc=SPECK if col[j] else "#f3ecda", ec="none", zorder=5))
+        ax.add_patch(Rectangle((x0, by), iw, bh, fill=False, ec=c, lw=0.8, zorder=6))
+    di.arr(ax, (bx + bw + 0.5, by + bh / 2), (ix - 0.5, by + bh / 2), color=FAINT, lw=0.5, head=1.4)
+    iend = ix + 4 * (iw + 0.55) - 0.55
+    txt(ax, (ix + iend) / 2, by + bh + 0.35, "input lines", size=3.9, color=MUTED, ha="center")
+    # into the chip
+    cx0 = iend + 1.6
+    di.arr(ax, (iend + 0.2, by + bh / 2), (cx0 - 0.1, by + bh / 2), color=FAINT, lw=0.5, head=1.4)
+    ax.add_patch(FancyBboxPatch((cx0, by), x + w - cx0, bh, boxstyle="round,pad=0,rounding_size=0.5", fc="#f1eefb",
+                                ec=CHIP, lw=0.6, ls=(0, (2, 1.2)), zorder=5))
+    txt(ax, (cx0 + x + w) / 2, by + bh / 2, "Speck", size=4.2, color=CHIP, ha="center", va="center")
+
+
 def core_box(ax, x, y, w, h):
     """The Speck SNN's four memory mechanisms, each under the LSNN mechanism it stands in for (orange): input delays for
     synaptic filters, soft reset for recurrence, a fast and a slow path for the adaptive threshold, and a readout of
@@ -549,7 +591,7 @@ def core_box(ax, x, y, w, h):
         txt(ax, px, y + 4.6, sub, size=4.6, color=LSNN)
         gx, gy, gw, gh = px + 0.3, y + 8.0, pw * 0.86, h - 9.6
         if k == 0:
-            di.delay_copies(ax, gx + 5.0, gy, gw - 5.0, gh)
+            ring_buffer(ax, gx, gy, pw - 1.0, gh + 0.6)
         elif k == 1:
             di.soft_reset_trace(ax, gx, gy, gw, gh)
         elif k == 2:
