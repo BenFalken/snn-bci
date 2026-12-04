@@ -140,73 +140,75 @@ def speech_rows():
     return rows
 
 
+LATENCY = DL / "results_latency_all"                     # 2026-12-04: the fresh Speck-laptop run (speck_latency_all.zip)
+WAIT_SWEEP = DL / "results_wait_sweep"                   # 2026-12-03: the host wait swept on training data
+STEPS_PER_OUTPUT = {"motor": 1, "motor_loco": 1, "motor2": 1, "audio": 10, "speech": 4}
+
+
+def _sweep_fastest(task, steps):
+    """The chip loop's time per output at the shortest wait that lost no spikes (0.25 ms; spike counts within 2% of
+    the simulated chip's): an upper bound on the chip's own time per output, Python overhead included."""
+    if task == "speech":
+        f = WAIT_SWEEP / "speech" / "wait_0.25ms_run1.json"
+        return 4 * json.load(open(f))["chip"]["ms_per_bin"] if f.is_file() else np.nan
+    v = [x["ms_per_step"] for f in sorted((WAIT_SWEEP / task).glob("*.json")) for x in json.load(open(f))["runs"]
+         if x["wait_ms"] == 0.25]
+    return steps * float(np.mean(v)) if v else np.nan
+
+
 def efficiency():
-    B = json.load(open(BENCH))["results"]
-    # the final speech network's own host share (laptop, RAPL): V2+C once measured, else V2's (2026-11-17)
-    v2c = DL / "results_bench_v2c/speech_V2C_host.json"
-    v2 = v2c if v2c.is_file() else DL / "results_speck_deploy/bench/speech_V2_host.json"
-    if v2.is_file():
-        B["speech/speck_host"] = json.load(open(v2))["results"]["speech/speck_host"]
-    # 2026-11-23: the audio decoders re-measured in one session, twice (chip/final_bench.py --only audio --seconds 10 on the
-    # Speck laptop, incl. the 4 ms networks), averaged; the paper's audio LSNN and Speck host are now the 4 ms ones
-    runs = sorted(DL.glob("*/bench_audio_all_run*.json")) + sorted(DL.glob("*/results/bench_audio_all_run*.json"))
-    if runs:
-        R = [json.load(open(f))["results"] for f in runs]
-        B = {k: v for k, v in B.items() if not k.startswith("audio/")}
-        for key in R[0]:
-            if all(key in r for r in R):
-                B[key] = {**R[0][key], **{q: float(np.mean([r[key][q] for r in R]))
-                                          for q in ("median_ms", "p95_ms", "energy_uj", "energy_raw_uj", "power_w")}}
-        for new, old in (("audio/lsnn4", "audio/lsnn"), ("audio/speck_host4", "audio/speck_host")):
-            if new in B:
-                B[old.replace("audio/", "audio_40/")] = B.pop(old)       # the 40 ms versions, kept aside (not plotted)
-                B[old] = B.pop(new)
-        B = {k: v for k, v in B.items() if not k.startswith("audio_40/")}
-        print(f"audio latency/energy: mean of {len(runs)} benchmark runs ({', '.join(f.name for f in runs)})")
+    """Time and energy per output of every decoder (data/final_efficiency.csv), from the fresh laptop run (LATENCY):
+    the CPU decoders by chip/final_bench.py (two runs, averaged; RAPL, idle subtracted), the Speck SNN on the devkit at
+    the 3 ms wait the fidelity runs used, with its idle power (network loaded, no input) and power per rail. Motor (I)'s
+    chip numbers are its 2026-11-27 soft-reset run (no idle or rails recorded) until its rerun arrives."""
+    runs = sorted((LATENCY / "bench").glob("final_bench_run*.json"))
+    R = [json.load(open(f))["results"] for f in runs]
+    B = {k: {**R[0][k], **{q: float(np.mean([r[k][q] for r in R if k in r]))
+                            for q in ("median_ms", "p95_ms", "energy_uj", "energy_raw_uj", "power_w")}} for k in R[0]}
+    print(f"CPU decoders: mean of {len(runs)} benchmark runs ({', '.join(f.name for f in runs)})")
     out = []
     for key, r in B.items():
         exp, dec = key.split("/")
-        if dec in ("kf_full", "speck_host"):
-            continue
-        if exp == "speech" and dec in ("kalman", "wiener"):
+        if dec in ("kf_full", "speck_host", "dense_nn", "simple_rnn", "wiener_cascade"):
             continue
         out.append(dict(experiment=exp, decoder=BENCH_NAMES[dec], latency_ms=r["median_ms"],
                         latency_p95_ms=r["p95_ms"], energy_uj=r["energy_uj"], interval_ms=r["interval_ms"],
                         measured_by="laptop CPU (RAPL, idle subtracted)",
                         kf_full_ms=B.get(f"{exp}/kf_full", {}).get("median_ms") if dec == "kf" else np.nan))
-    # the Speck SNN: the chip (devkit power monitor; time per output = the host loop's wall time, waits included)
-    # plus the host's share under RAPL
+    # the Speck SNN on the devkit: (loop ms per output, chip uJ per output, mean mW, idle mW, rails, source)
     chips = {}
-    for subj, exp in (("indy", "motor"), ("loco", "motor_loco"), ("jenkins", "motor_jenkins"),
-                      ("jenkins_m1", "motor2")):
-        val = MOTOR_SPECK / subj / "efficiency_summary.json"   # validation-selected
-        e = json.load(open(val if val.is_file() else MOTOR / subj / "efficiency_summary.json"))["laptop"]["speck"]
-        chips[exp] = (1e3 * e["latency_s"], 1e6 * e["energy_j"], 1e3 * e["power_w"])
-    # the audio Speck SNN (AUDIO_SPECK_TAG, real 4 ms spikes) on the devkit, both monkeys, 3 seeds each
-    a = [v for f in sorted(AUDIO_SPECK_CHIP.glob(f"*_{AUDIO_SPECK_TAG}_*.json")) for v in json.load(open(f)).values()]
-    chips["audio"] = (np.mean([v["latency_output_ms"] for v in a]), np.mean([v["energy_output_uj"] for v in a]),
-                      np.mean([v["power_mw"] for v in a]))
-    # Motor (II)'s validation-selected Speck SNNs on the devkit (JENKINS_CHIP): the chip loop's time per 4 ms step, and
-    # its mean power x that time
-    jv = [json.load(open(f)) for f in sorted(JENKINS_CHIP.glob("sub-Jenkins_*.json"))]
-    if jv:
-        ms = float(np.mean([j["ms_per_step"] for j in jv]))
-        mw = float(np.mean([j["power_mw"] for j in jv]))
-        chips["motor2"] = (ms, mw * ms, mw)
-    c = json.load(open(SPEECH_CHIP))["chip"]
-    # the same rule as every other decoder: energy while computing the output = the chip's mean power over its loop x
-    # the loop time per output (4 bins); not power x the whole 80 ms interval (speech_chip.py's
-    # energy_uj_per_output_80ms), which billed speech alone for idle time
-    chips["speech"] = (4 * c["ms_per_bin"], c["power_mw"] * 4 * c["ms_per_bin"], c["power_mw"])
-    for exp, (lat, chip_uj, mw) in chips.items():
-        bench_exp = "motor" if exp in ("motor_loco", "motor2") else exp
-        host = B[f"{bench_exp}/speck_host"]
+    for subj, exp in (("indy", "motor"), ("loco", "motor_loco")):
+        e = json.load(open(MOTOR_SPECK / subj / "efficiency_summary.json"))["laptop"]["speck"]
+        chips[exp] = (1e3 * e["latency_s"], 1e6 * e["energy_j"], 1e3 * e["power_w"], np.nan, None,
+                      "2026-11-27 soft-reset run")
+    jv = [json.load(open(f)) for f in sorted((LATENCY / "motor2").glob("sub-Jenkins_*.json"))]
+    ms, mw = float(np.mean([j["ms_per_step"] for j in jv])), float(np.mean([j["power_mw"] for j in jv]))
+    chips["motor2"] = (ms, mw * ms, mw, float(np.mean([j["idle"]["total_mw"] for j in jv])),
+                       {k: float(np.mean([j["power_rails_mw"][k] for j in jv])) for k in jv[0]["power_rails_mw"]},
+                       "2026-12-04 latency run")
+    a = [v for f in sorted((LATENCY / "audio" / "audio").glob("*.json")) for v in json.load(open(f)).values()]
+    chips["audio"] = (float(np.mean([v["latency_output_ms"] for v in a])),
+                      float(np.mean([v["energy_output_uj"] for v in a])), float(np.mean([v["power_mw"] for v in a])),
+                      float(np.mean([v["idle"]["total_mw"] for v in a])),
+                      {k: float(np.mean([v["power_rails_mw"][k] for v in a])) for k in a[0]["power_rails_mw"]},
+                      "2026-12-04 latency run")
+    c = json.load(open(LATENCY / "speech" / "chip_full.json"))["chip"]
+    pc = c["per_chip"][0]
+    chips["speech"] = (4 * c["ms_per_bin"], c["power_mw"] * 4 * c["ms_per_bin"], c["power_mw"],
+                       pc["idle"]["total_mw"], pc["power_rails_mw"], "2026-12-04 latency run")
+    idle_all = float(np.nanmean([v[3] for v in chips.values()]))
+    task = {"motor": "motor1", "motor_loco": "motor1", "motor2": "motor2", "audio": "audio", "speech": "speech"}
+    for exp, (lat, chip_uj, mw, idle, rails, src) in chips.items():
+        host = B[f"{'motor' if exp in ('motor_loco', 'motor2') else exp}/speck_host"]
+        idle_used = idle if np.isfinite(idle) else idle_all
         out.append(dict(experiment=exp, decoder="speck", latency_ms=lat + host["median_ms"], chip_ms=lat,
+                        chip_ms_fastest=_sweep_fastest(task[exp], STEPS_PER_OUTPUT[exp]), host_ms=host["median_ms"],
                         energy_uj=chip_uj + host["energy_uj"], chip_uj=chip_uj, host_uj=host["energy_uj"],
-                        chip_mw=mw, interval_ms=host["interval_ms"], measured_by="Speck chip + host CPU (RAPL)"))
+                        chip_mw=mw, idle_mw=idle_used, idle_measured=bool(np.isfinite(idle)),
+                        chip_uj_above_idle=(mw - idle_used) * lat, rails_mw=json.dumps(rails) if rails else "",
+                        interval_ms=host["interval_ms"], chip_source=src,
+                        measured_by="Speck chip (devkit monitor, all rails) + host CPU (RAPL)"))
     df = pd.DataFrame(out)
-    # loco and Jenkins's M1 array (motor2) use the indy-sized CPU decoders (same architectures, same 96 channels);
-    # their Speck chips are their own runs
     same = df[(df.experiment == "motor") & (df.decoder != "speck")]
     df = pd.concat([df, same.assign(experiment="motor_loco"), same.assign(experiment="motor2")], ignore_index=True)
     df["power_mw"] = df.energy_uj / df.interval_ms

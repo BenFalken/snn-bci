@@ -115,6 +115,43 @@ def estimate_panel(ax, exp, _):
     ax.set_xlabel(f"estimated energy per output (µJ), one output every {iv:g} ms")
 
 
+def latency_split(ax, exp, eff, big=False):
+    """Time per output as a share of the time between outputs (dashed: real time). CPU decoders: their compute time.
+    The Speck SNN: solid, the chip loop at the shortest wait that loses no spikes (an upper bound on the chip's own
+    time, Python overhead included) plus the host's buffering and readout; hatched, the rest of the time measured with
+    the 3 ms wait per chip step that the fidelity runs used (the lab loop's wait for the devkit's interface)."""
+    decs, rows = fig_final.SETS[exp][0], fig_final.SETS[exp][6]
+    e = eff[eff.experiment == rows].set_index("decoder").reindex(decs)
+    iv = e.interval_ms.dropna().iloc[0]
+    fs = 5.5
+    for i, d in enumerate(decs):
+        v = e.loc[d, "latency_ms"]
+        if d == "speck":
+            solid = (e.loc[d, "chip_ms_fastest"] + e.loc[d, "host_ms"]) / iv
+            ax.barh(i, solid, 0.66, color=style.COLOR[d], zorder=3)
+            ax.barh(i, v / iv - solid, 0.66, left=solid, facecolor="white", edgecolor=style.COLOR[d], hatch="////",
+                    lw=0.5, zorder=3)
+            lab = f"≤ {solid * iv:.2g} ms; {v:.2g} ms with waits"
+        else:
+            ax.barh(i, v / iv, 0.66, color=style.COLOR[d], zorder=3)
+            lab = f"{v:.2g} ms" if v >= 0.01 else f"{v * 1e3:.2g} µs"
+        share = v / iv
+        inside = share > 0.75 and d != "speck"
+        ax.text(share - 0.02 if inside else share + 0.02, i, lab, va="center", ha="right" if inside else "left",
+                fontsize=fs, color="white" if inside else style.INK, zorder=5,
+                bbox=None if inside else dict(fc="white", ec="none", pad=0.6, alpha=0.9))
+    ax.axvline(1, color=style.MUTED, ls="--", lw=0.7)
+    ax.set_xlim(0, 1.45)
+    ax.set_xticks([0, 0.25, 0.5, 0.75, 1])
+    ax.set_xticklabels(["0", "25%", "50%", "75%", "100%"])
+    ax.set_yticks(range(len(decs)))
+    ax.set_yticklabels([style.SHORT[d].replace("\n", " ") for d in decs])
+    ax.invert_yaxis()
+    ax.grid(axis="y", visible=False)
+    ax.grid(axis="x", visible=True)
+    ax.set_xlabel("time per output / time between outputs")
+
+
 def main():
     fid = pd.read_csv(HERE / "data" / "four_fidelity.csv")
     eff = pd.read_csv(HERE / "data" / "final_efficiency.csv")
@@ -149,8 +186,9 @@ def main():
         else:
             ax.set_ylim(1.0, -0.02)
     grid("fig_results_fidelity", fidelity_with_aegru, fid, h=150)
-    grid("fig_results_latency", with_use(fig_final.latency, eff), eff, h=140)
-    grid("fig_results_energy", estimate_panel, None, h=140)
+    grid("fig_results_latency", with_use(latency_split, eff), eff, h=140)
+    import fig_energy_accuracy                    # the energy figure: accuracy against estimated energy (2026-12-03)
+    fig_energy_accuracy.main()
     grid("fig_results_energy_measured", with_use(fig_final.energy, eff), eff, h=140)
 
 
