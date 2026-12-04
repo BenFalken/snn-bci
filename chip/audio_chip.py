@@ -37,6 +37,7 @@ from snndec import chip, data, tasks  # noqa: E402
 from snndec.convert import load  # noqa: E402
 from snndec.evaluate import recording_file  # noqa: E402
 
+IDLE_S = float(os.environ.get('SPECK_IDLE_S', 5))   # the chip's idle power, network loaded, no input (s)
 BURN = 25                                               # frames streamed before the test split (1 s)
 
 
@@ -88,12 +89,16 @@ def run_one(pipeline, ckpt, use_chip, wait, devkit, layer1_scale=1.0, save=None,
         if len(stacks) == 1:
             dev = chip.Devkit(stacks[0][0], events.shape[1], devkit=devkit, wait_time=wait)
             dev.reset()
+            idle = chip.idle_power(dev, IDLE_S) if IDLE_S > 0 else None
+            chip.rails_mw()
             counts, loop_s, power_w, n_events = dev.run(events, width)
         else:                                     # several networks, one chip (MultiDevkit); used-neuron reset
             chip.RESET_USED_ONLY = True
             dev = chip.MultiDevkit([q for q, _, _ in stacks], [len(l) for _, l, _ in stacks], devkit=devkit,
                                    wait_time=wait)
             dev.reset()
+            idle = chip.idle_power(dev, IDLE_S) if IDLE_S > 0 else None
+            chip.rails_mw()
             parts, loop_s, power_w, n_events = dev.run([events[:, l] for _, l, _ in stacks])
             counts = np.zeros((len(events), width))
             for (_, _, last), c in zip(stacks, parts):
@@ -113,7 +118,8 @@ def run_one(pipeline, ckpt, use_chip, wait, devkit, layer1_scale=1.0, save=None,
                    wait_s=wait, latency_step_ms=1e3 * loop_s / steps,
                    latency_output_ms=1e3 * loop_s / steps * model.out_every, power_mw=1e3 * power_w,
                    energy_output_uj=1e6 * power_w * loop_s / steps * model.out_every,
-                   input_events_per_output=n_events / steps * model.out_every)
+                   input_events_per_output=n_events / steps * model.out_every,
+                   power_rails_mw=chip.rails_mw(), idle=idle)
     for k in [k for k in ('event_sim', 'chip') if k in preds]:       # agreement with the trained network over time
         q = len(y_test) // 6
         out[f'agreement_by_sixth_{k}'] = [float(np.corrcoef(preds[k][i * q:(i + 1) * q].ravel(),

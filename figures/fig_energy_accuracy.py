@@ -50,6 +50,8 @@ PARAMS["motor2"] = PARAMS["motor1"]                 # monkey J's M1 array: the s
 # label offsets (points, up = negative on a normal axis) where two decoders sit close
 NUDGE = {("motor1", "qrnn"): 3, ("motor1", "lstm"): -3, ("motor2", "qrnn"): 3, ("motor2", "lstm"): -3,
          ("speech", "paper_rnn"): 6, ("speech", "lstm"): -7, ("audio", "lstm"): 3, ("audio", "gru"): -3}
+# the LSNN's model steps per output and neurons: motor 1 step of 2 x 256, audio 10 of 2 x 256, speech 4 of 2 x 1,024
+LSNN_STEPS = {"motor1": (1, 512), "motor2": (1, 512), "audio": (10, 512), "speech": (4, 2048)}
 FID_KEY = {"speech": {"kf": "kf_lm", "wf": "wf_lm", "lstm": "lstm_lm", "paper_rnn": "paper_rnn_lm", "lsnn": "lsnn_lm",
                       "speck": "speck_lm"}}
 
@@ -89,6 +91,15 @@ def counts():
     r = ops.loc["speech"]
     rows.append(dict(experiment="speech", decoder="speck", macs=r.macs, accs=r.accs, source="speck_ops.csv"))
     t = pd.DataFrame(rows)
+    # every LSNN counter (motor: model_bmi_lsnn count_ops; audio: collect_fine_ops; speech: snnDecoder's) charged the
+    # synaptic filter one multiply-add per neuron per step and left the membrane's integration out (as an uncharged
+    # 'elementwise' op). The filter i <- a i + (1 - a) x takes two multiply-adds, and v <- v + i one add: add the
+    # missing multiply-add and add, per neuron per step (2026-12-04)
+    for e, (K, U) in LSNN_STEPS.items():
+        m = (t.experiment == e) & (t.decoder == "lsnn")
+        t.loc[m, "macs"] += K * U
+        t.loc[m, "accs"] += K * U
+        t.loc[m, "source"] += " + neuron updates"
     t["energy_uj"] = [energy_uj(m, a) for m, a in zip(t.macs, t.accs)]
     t["params"] = [PARAMS[e][d] for e, d in zip(t.experiment, t.decoder)]
     fid = pd.read_csv(HERE / "data" / "four_fidelity.csv")

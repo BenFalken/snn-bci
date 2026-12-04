@@ -62,6 +62,7 @@ def main():
     p.add_argument('--nochip', action='store_true')
     p.add_argument('--wait', type=float, default=0.003)
     p.add_argument('--settle', type=float, default=2.0)
+    p.add_argument('--idle-seconds', type=float, default=5.0, help='the chip\'s idle power, network loaded, no input')
     p.add_argument('--devkit', default='speck2fdevkit:0')
     p.add_argument('--out', required=True)
     a = p.parse_args()
@@ -87,9 +88,12 @@ def main():
         chip.RESET_SETTLE_S = a.settle
         dev = chip.Devkit(seq, model.host.n_out, devkit=a.devkit, wait_time=a.wait)
         dev.reset()
+        idle = chip.idle_power(dev, a.idle_seconds) if a.idle_seconds > 0 else None
+        chip.rails_mw()                                   # start the rail log at this run
         counts, loop_s, power_w, n_ev = dev.run(ev, model.layers[-1].width)
         dev.close()
-        res.update(ms_per_step=1e3 * loop_s / len(ev), power_mw=1e3 * power_w, input_events_per_step=n_ev / len(ev))
+        res.update(ms_per_step=1e3 * loop_s / len(ev), power_mw=1e3 * power_w, input_events_per_step=n_ev / len(ev),
+                   power_rails_mw=chip.rails_mw(), idle=idle)
     arr = dict(counts=np.asarray(counts), y_true=y, trial_lens=np.array(lens),
                pred_trained=data.unscale_velocity(trained_decode(model, counts), *scale))
     res['trained'] = scores(arr['pred_trained'], y)

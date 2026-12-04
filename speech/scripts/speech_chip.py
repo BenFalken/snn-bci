@@ -232,6 +232,8 @@ def main():
     p.add_argument('--scales', type=float, nargs='+', default=None, help='events mode: sweep these scales')
     p.add_argument('--wait', type=float, default=0.003, help='chip: seconds per 20 ms bin before reading output')
     p.add_argument('--reset-settle', type=float, default=0.3, help='chip: seconds to settle after a reset')
+    p.add_argument('--idle-seconds', type=float, default=5.0, help="chip (--one-chip): the chip's idle power, network "
+                   'loaded, no input, measured once before the sentences')
     p.add_argument('--reset-used', action='store_true', help="chip: reset only each core's used neurons, not its "
                    "whole neuron memory (cores 0-2 hold 64K)")
     p.add_argument('--devkit', default='speck2fdevkit:0')
@@ -288,6 +290,9 @@ def main():
             # all chains run at once on one chip, so power and time per bin are measured as deployed.
             dev = speck_io.MultiDevkit([spiking_stack(model, a.scale, chain=c) for c in CH], [len(c[0]) for c in CH],
                                        devkit=a.devkit, wait_time=a.wait, all_layers=ALL)
+            dev.reset()
+            idle = speck_io.idle_power(dev, a.idle_seconds) if a.idle_seconds > 0 else None   # loaded, no input
+            speck_io.rails_mw()                            # the rail log starts here
             s_k, bins_k, j_k, ev_k, t_k = 0.0, 0, 0.0, 0, time.time()
             for part in parts:
                 idx = range(len(part)) if a.max_trials is None else range(min(a.max_trials, len(part)))
@@ -301,7 +306,8 @@ def main():
                 print(f"  {len(CH)} chains on one chip, {part.session} done ({time.time() - t_k:.0f} s)", flush=True)
             dev.close()
             chip_meas.append({'power_mw': j_k / s_k * 1e3, 'ms_per_bin': s_k / bins_k * 1e3,
-                              'input_events_per_bin': ev_k / bins_k, 'cores': dev.cores})
+                              'input_events_per_bin': ev_k / bins_k, 'cores': dev.cores,
+                              'power_rails_mw': speck_io.rails_mw(), 'idle': idle})
             print(f"  one chip: {j_k / s_k * 1e3:.2f} mW, {s_k / bins_k * 1e3:.2f} ms per bin", flush=True)
         for k, c in enumerate(CH if not (a.one_chip and len(CH) > 1) else []):
             dev = speck_io.Devkit(spiking_stack(model, a.scale, chain=c), len(c[0]), devkit=a.devkit,

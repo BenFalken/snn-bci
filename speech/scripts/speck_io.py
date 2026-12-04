@@ -152,7 +152,43 @@ def power_from_events(events, loop_s):
     if not by_channel:
         return float('nan'), False
     expected = loop_s * POWER_SAMPLE_RATE_HZ * len(by_channel)
+    _log_rails(by_channel, loop_s)
     return float(sum(np.mean(v) for v in by_channel.values())), abs(len(events) - expected) <= 0.2 * expected
+
+
+# ---- per-rail power (2026-12-03): the devkit's monitor reports several supply rails; power_from_events sums them.
+# Every call also logs each rail's mean, so a run can report its power rail by rail (rails_mw) and the chip's idle power
+# with the network loaded and no input (idle_power).
+RAIL_LOG = []                                             # (seconds, {rail: mean W})
+
+
+def _log_rails(by_channel, loop_s):
+    RAIL_LOG.append((loop_s, {int(k): float(np.mean(v)) for k, v in by_channel.items()}))
+
+
+def rails_mw(clear=True):
+    """Each rail's mean power (mW) over the runs logged since the last call, weighted by their durations."""
+    tot = sum(s for s, _ in RAIL_LOG)
+    out = {}
+    for s, r in RAIL_LOG:
+        for k, v in r.items():
+            out[k] = out.get(k, 0.0) + 1e3 * v * s / max(tot, 1e-12)
+    if clear:
+        RAIL_LOG.clear()
+    return {str(k): round(v, 4) for k, v in sorted(out.items())}
+
+
+def idle_power(dev, seconds=5.0):
+    """The devkit's power per rail (mW), and in total, with the network loaded and no input, over `seconds`."""
+    dev.power_sink.get_events()
+    dev.power_monitor.start_auto_power_measurement(POWER_SAMPLE_RATE_HZ)
+    time.sleep(seconds)
+    dev.power_monitor.stop_auto_power_measurement()
+    by = defaultdict(list)
+    for ev in dev.power_sink.get_events():
+        by[ev.channel].append(ev.value)
+    rails = {str(int(k)): round(1e3 * float(np.mean(v)), 4) for k, v in sorted(by.items())}
+    return {'seconds': seconds, 'rails_mw': rails, 'total_mw': round(sum(rails.values()), 4)}
 
 
 class Devkit:

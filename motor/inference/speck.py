@@ -238,7 +238,36 @@ def measure_chip_power(power_events, loop_s, sample_rate_hz=POWER_SAMPLE_RATE_HZ
         by_channel[ev.channel].append(float(ev.value))
     power_w = float(sum(np.mean(v) for v in by_channel.values()))
     expected = sample_rate_hz * loop_s * len(by_channel)
+    RAIL_LOG.append((loop_s, {int(k): float(np.mean(v)) for k, v in by_channel.items()}))
     return power_w, abs(len(power_events) - expected) <= 0.2 * expected
+
+
+# per-rail power (2026-12-04), as snndec/chip.py: every measurement also logs each rail's mean
+RAIL_LOG = []
+
+
+def rails_mw(clear=True):
+    tot = sum(s for s, _ in RAIL_LOG)
+    out = {}
+    for s, r in RAIL_LOG:
+        for k, v in r.items():
+            out[k] = out.get(k, 0.0) + 1e3 * v * s / max(tot, 1e-12)
+    if clear:
+        RAIL_LOG.clear()
+    return {str(k): round(v, 4) for k, v in sorted(out.items())}
+
+
+def idle_power(device, seconds=5.0):
+    """The devkit's power per rail (mW) and in total with the network loaded and no input."""
+    device.power_sink.get_events()
+    device.power_monitor.start_auto_power_measurement(POWER_SAMPLE_RATE_HZ)
+    time.sleep(seconds)
+    device.power_monitor.stop_auto_power_measurement()
+    by = defaultdict(list)
+    for ev in device.power_sink.get_events():
+        by[ev.channel].append(float(ev.value))
+    rails = {str(int(k)): round(1e3 * float(np.mean(v)), 4) for k, v in sorted(by.items())}
+    return {'seconds': seconds, 'rails_mw': rails, 'total_mw': round(sum(rails.values()), 4)}
 
 
 class SpeckDevkit:
@@ -391,6 +420,9 @@ def predict_speck_test_set(model, velocity_scale, trials, device, experiment, co
     n_outputs = 2 * model.n_bins
     preds, counts_per_trial = [None] * len(trials), [None] * len(trials)
     loop_s, energy_j, n_timed, n_spikes, n_events, n_input = 0.0, 0.0, 0, 0.0, 0, 0
+    device.reset()
+    idle = idle_power(device, float(os.environ.get('SPECK_IDLE_S', 5))) if float(os.environ.get('SPECK_IDLE_S', 5)) > 0 else None
+    rails_mw()                                        # the rail log starts here
     for i, trial in enumerate(trials):
         if experiment != 'hkm' and i == 0 and len(trials) > 1:
             continue                                  # dropped anyway; skip the chip time
@@ -412,5 +444,6 @@ def predict_speck_test_set(model, velocity_scale, trials, device, experiment, co
             'param_count': int(device.param_count), 'n_timesteps': n_timed,
             'output_spikes_per_step': float(n_spikes / n_timed),
             'input_events_sent': int(n_events), 'input_spikes': int(n_input),
-            'wait_time_s': device.wait_time, 'raster_dt': device.raster_dt}
+            'wait_time_s': device.wait_time, 'raster_dt': device.raster_dt,
+            'power_rails_mw': rails_mw(), 'idle': idle}
     return preds, counts_per_trial, chip
