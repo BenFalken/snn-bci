@@ -472,40 +472,40 @@ def delay_copies(ax, x, y, w, h, color=style.COLOR["speck"], delays=(0.0, 0.16, 
 
 
 def soft_reset_trace(ax, x, y, w, h, color=style.COLOR["speck"]):
-    """Soft reset: a membrane with no leak climbs with its input; at threshold it spikes and loses only the threshold,
-    so the remainder (orange bracket) carries into the next step; inhibition is floored at -3 thresholds' worth."""
-    inp = [0.45, 0.4, 0.5, 0.55, 0.3, -0.5, -0.6, -0.4, 0.5, 0.7, 0.6, 0.45, 0.5]
-    v, vs, spk = 0.0, [0.0], []
+    """Soft reset, in three phases: input builds the membrane up (with some inhibition) to a first spike; a long stretch
+    of inhibition holds it down, at the floor; then strong input drives a train of spikes, each taking away exactly the
+    threshold and keeping the rest. The charge above and below zero is shaded (0.3), so each spike's subtraction shows."""
+    inp = ([0.28, 0.22, -0.12, 0.30, 0.18, -0.08, 0.30, 0.24]          # build-up, with some inhibition, to a spike
+           + [-0.45, -0.5, -0.45, -0.3, -0.2, -0.1, 0.0, -0.05, 0.0, 0.05, 0.0]   # a long inhibition, at the floor
+           + [0.72, 0.7, 0.68, 0.62, 0.7, 0.66, 0.6, 0.7, 0.64])               # strong input: a train of spikes
+    floor, thr = -0.9, 1.0
+    v, xs, vs, spk = 0.0, [0.0], [0.0], []
     for k, u in enumerate(inp):
-        v = max(v + u, -0.9)
-        if v >= 1.0:
-            spk.append(k + 1)
-            vs.append(v)
-            v -= 1.0
-        vs.append(v)
-    T = len(inp) + 1
+        v = max(v + u, floor)
+        xs.append(k + 1.0); vs.append(v)
+        if v >= thr:                                       # spike: subtract the threshold, keep the remainder
+            spk.append((k + 1.0, v))
+            v -= thr
+            xs.append(k + 1.0); vs.append(v)
+    T = len(inp) + 0.5
     X = lambda k: x + w * k / T
-    Y = lambda u: y + h * 0.18 + (1.25 - u) / 2.3 * h * 0.82
-    ax.plot([X(0), X(T)], [Y(1.0)] * 2, color=PLAIN, lw=0.5, ls=(0, (2, 1.4)), zorder=7)       # threshold
-    ax.plot([X(0), X(T)], [Y(-0.9)] * 2, color=PLAIN, lw=0.5, ls=(0, (0.6, 1.0)), zorder=7)   # floor
-    t(ax, X(0), Y(1.0) - 0.3, "threshold", size=3.9, ha="left", va="bottom")
-    t(ax, X(T), Y(-0.9) + 0.3, "floor", size=3.9, ha="right", va="top")
-    xs, ys, k = [X(0)], [Y(0.0)], 0
-    j = 1
-    for i, u in enumerate(inp):                        # steps, with a vertical drop at each spike
-        k += 1
-        xs.append(X(k)); ys.append(Y(vs[j])); j += 1
-        if k in spk:
-            xs.append(X(k)); ys.append(Y(vs[j])); j += 1
-    ax.plot(xs, ys, color=color, lw=0.9, zorder=8)
-    for s in spk:                                      # spikes above, and the kept remainder
-        ax.plot([X(s)] * 2, [y, y + 1.3], color=INK, lw=0.6, zorder=8)
-    s = spk[0]
-    j = 1 + s + spk.index(s)                            # index of the post-reset value
-    ax.plot([X(0), X(T)], [Y(0.0)] * 2, color="#e3e6ec", lw=0.5, zorder=6)                  # zero
-    xb = X(s) + 0.6
-    ax.plot([xb, xb + 0.4, xb + 0.4, xb], [Y(0.0), Y(0.0), Y(vs[j]), Y(vs[j])], color=LSNN_D, lw=0.6, zorder=9)
-    t(ax, xb + 0.7, (Y(0.0) + Y(vs[j])) / 2, "kept", size=3.9, color=LSNN_D, va="center")
+    Y = lambda u: y + h * 0.16 + (1.3 - u) / 2.4 * h * 0.84
+    xs_, vs_ = np.array([X(k) for k in xs]), np.array(vs)
+    ax.fill_between(xs_, [Y(0)] * len(xs_), [Y(u) for u in vs_], color=color, alpha=0.3, lw=0, zorder=6)
+    ax.plot(xs_, [Y(u) for u in vs_], color=color, lw=0.9, zorder=8, solid_joinstyle="miter")
+    ax.plot([X(0), X(T)], [Y(0)] * 2, color=PLAIN, lw=0.4, zorder=7)                                # zero
+    ax.plot([X(0), X(T)], [Y(thr)] * 2, color=PLAIN, lw=0.5, ls=(0, (2, 1.4)), zorder=7)          # threshold
+    ax.plot([X(0), X(T)], [Y(floor)] * 2, color=PLAIN, lw=0.5, ls=(0, (0.6, 1.0)), zorder=7)      # floor
+    t(ax, X(0), Y(thr) - 0.3, "threshold", size=3.9, ha="left", va="bottom")
+    t(ax, X(0) - 0.4, Y(0), "0", size=3.9, ha="right", va="center")
+    t(ax, X(T), Y(floor) + 0.3, "floor", size=3.9, ha="right", va="top")
+    for k, _ in spk:                                       # the spikes, above
+        ax.plot([X(k)] * 2, [y, y + 1.3], color=INK, lw=0.6, zorder=8)
+    k, vtop = spk[2]                                       # one subtraction, bracketed: the remainder kept
+    xb = X(k) + 0.35
+    ax.plot([xb, xb + 0.35, xb + 0.35, xb], [Y(0.0), Y(0.0), Y(vtop - thr), Y(vtop - thr)], color=LSNN_D, lw=0.6,
+            zorder=9)
+    t(ax, xb + 0.55, (Y(0.0) + Y(vtop - thr)) / 2, "kept", size=3.9, color=LSNN_D, va="center")
 
 
 def fast_slow(ax, x, y, w, h, fast=(0.0, 0.5), slow=(0.0, 1.2), cf=style.COLOR["speck"], cs="#d9a640"):
