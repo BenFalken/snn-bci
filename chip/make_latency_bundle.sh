@@ -2,6 +2,7 @@
 # Builds $SNNBCI_WORKSPACE/speck_latency_all.zip: everything the latency and energy figures need, packed fresh for the
 # Speck laptop (2026-12-03), so nothing older on the laptop is used:
 #   snn-bci/      the committed code (git archive HEAD)
+#   roundtrip     chip/roundtrip.py: the devkit's round-trip delay, the chip's share apart from the interface's
 #   bench         chip/final_bench.py: every CPU decoder at its final size, one thread, RAPL energy (two runs)
 #   motor1/       Motor (I) Speck SNNs, soft reset (make_deploy_bundle_motor_soft.sh), 45 sessions
 #   motor2/       Motor (II) Speck SNNs, soft reset (make_deploy_bundle_jenkins_soft.sh), 4 sessions
@@ -46,6 +47,9 @@ cat > "$T/run.sh" <<'RUN'
 # Latency and energy of every decoder, fresh (see snn-bci/chip/make_latency_bundle.sh). Run in this order, with the
 # devkit plugged in, nothing else running, and sleep disabled (sudo systemctl mask sleep.target, or keep the lid open):
 #   bash run.sh check               packages, the devkit, RAPL access
+#   bash run.sh roundtrip           the devkit's round trip: one event through a relay network of 1 and 4 layers,
+#                                   idle and under load, so the chip's share and the interface's can be told apart
+#                                   (~5 min; chip/roundtrip.py)
 #   bash run.sh bench               every CPU decoder, two 10 s runs each, RAPL idle-subtracted (~15 min)
 #   bash run.sh motor2              Motor (II), 4 sessions on the chip (~30 min)
 #   bash run.sh audio               audio, 2 monkeys x 3 seeds (~35 min)
@@ -67,6 +71,8 @@ case "$what" in
     else echo "RAPL: NOT readable. Run: sudo chmod a+r /sys/class/powercap/intel-rapl/intel-rapl:*/energy_uj"; fi
     cat VERSION
     ;;
+  roundtrip)
+    log "roundtrip"; $PY -W ignore snn-bci/chip/roundtrip.py --out results/roundtrip.json ;;
   bench)
     mkdir -p results/bench; uname -a > results/bench/machine.txt; lscpu >> results/bench/machine.txt 2>/dev/null || true
     for r in 1 2; do
@@ -84,10 +90,10 @@ case "$what" in
     D="${1:-$B/motor1/data}"
     log "motor1 (data: $D)"; (cd motor1 && bash run.sh motor "$D"); rm -rf results/motor1; cp -r motor1/results results/motor1 ;;
   all)
-    for w in bench motor2 audio speech; do bash "$B/run.sh" "$w"; done
+    for w in roundtrip bench motor2 audio speech; do bash "$B/run.sh" "$w"; done
     bash "$B/run.sh" motor1 "$@"
     ;;
-  *) echo "usage: bash run.sh check | bench | motor2 | audio | speech | motor1 [DATA] | all [DATA]"; exit 1 ;;
+  *) echo "usage: bash run.sh check | roundtrip | bench | motor2 | audio | speech | motor1 [DATA] | all [DATA]"; exit 1 ;;
 esac
 log "done: $what (send back $B/results)"
 RUN
