@@ -8,6 +8,9 @@ follows the network it should be running:
                     output (the criterion that chose layer 1's threshold factor)
     agree_sim       ... with the same chip network simulated event by event in software (snndec.chip.simulate),
                     which has no timing at all: what an unlimited wait would give
+    probes          with --probe-waits: the host polls the chip through each step and logs each spike's laptop
+                    arrival and the chip's own timestamp; agreement with spikes binned by either clock, and the
+                    transport delay (arrival minus the chip's time, offset by the fastest spike)
     spill_r         correlation of the chip's last-layer spike counts with the simulation's ONE STEP EARLIER, against
                     same_r at the same step: a late spike raises spill_r
     spike_ratio     the chip's last-layer spikes / the simulation's
@@ -76,6 +79,49 @@ def corr(x, y):
     return float(np.corrcoef(x, y)[0, 1]) if x.std() > 0 and y.std() > 0 else float('nan')
 
 
+def probe(dev, ev, width, wait_s, poll_s=0.0001, drain_s=0.05):
+    """The step loop with the host polling the chip all through each step's wait: every output spike's laptop arrival
+    time and the chip's own timestamp (when it has one). Returns the write times (s), and per spike: arrival time (s),
+    chip timestamp (us, or nan), neuron."""
+    spike = dev.samna.speck2f.event.Spike
+    last = dev.cores[-1]
+    writes, arr, chip_ts, feat = np.zeros(len(ev)), [], [], []
+
+    def take(now):
+        for e in dev.output_sink.get_events():
+            if isinstance(e, spike) and e.layer == last:
+                arr.append(now); feat.append(e.feature)
+                chip_ts.append(float(getattr(e, 'timestamp', np.nan)))
+    t0 = time.perf_counter()
+    frames = torch.as_tensor(ev, dtype=torch.float32)[:, None, :, None, None]
+    for t, frame in enumerate(frames):
+        if frame.sum() >= 1:
+            dev.input_source.write(dev._events(frame, dev.cores[0]))
+        writes[t] = time.perf_counter() - t0
+        end = writes[t] + wait_s
+        while True:
+            now = time.perf_counter() - t0
+            take(now)
+            if now >= end:
+                break
+            if poll_s:
+                time.sleep(poll_s)
+    stop = time.perf_counter() - t0 + drain_s
+    while time.perf_counter() - t0 < stop:
+        take(time.perf_counter() - t0)
+        time.sleep(0.001)
+    loop_s = writes[-1] + wait_s
+    return writes, np.array(arr), np.array(chip_ts), np.array(feat, int), loop_s
+
+
+def bin_counts(times, feat, writes, width):
+    """Spikes -> per-step counts, each spike in the last step written before its time."""
+    step = np.clip(np.searchsorted(writes, times, side='right') - 1, 0, len(writes) - 1)
+    c = np.zeros((len(writes), width))
+    np.add.at(c, (step, feat), 1)
+    return c
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('task', choices=['motor', 'audio'])
@@ -87,6 +133,8 @@ def main():
     p.add_argument('--settle', type=float, default=2.0)
     p.add_argument('--devkit', default='speck2fdevkit:0')
     p.add_argument('--nochip', action='store_true')
+    p.add_argument('--probe-waits', type=float, nargs='*', default=[], help='ms: also run the arrival probe at these '
+                   "waits: each spike's laptop arrival time and chip timestamp; counts binned by either")
     p.add_argument('--out', required=True)
     a = p.parse_args()
     torch.set_num_threads(1)
@@ -121,6 +169,54 @@ def main():
             print(f"  wait {w:5.2f} ms: {r['ms_per_step']:.2f} ms/step | vs trained {r['agree_trained']:.4f}, vs sim "
                   f"{r['agree_sim']:.4f} | spikes same step r {r['same_r']:.3f}, one step late r {r['spill_r']:.3f}, "
                   f"x{r['spike_ratio']:.2f} | {r['power_mw']:.2f} mW", flush=True)
+            json.dump(res, open(a.out, 'w'), indent=1)
+        res['probes'] = []
+        for w in a.probe_waits:
+            dev = chip.Devkit(stacks[0][0], ev.shape[1], devkit=a.devkit, wait_time=w / 1e3)
+            dev.reset()
+            writes, arr, cts, feat, loop_s = probe(dev, ev, width, w / 1e3)
+            dev.close()
+            r = dict(wait_ms=w, ms_per_step=1e3 * loop_s / len(ev), spikes=int(len(arr)),
+                     spike_ratio=float(len(arr) / max(sim.sum(), 1)))
+            # by the laptop's clock: the step during which each spike arrived (what the lockstep loop does)
+            host = bin_counts(arr, feat, writes, width)
+            r.update(agree_trained_host=corr(decode(model, host)[skip:n], ref[skip:n]),
+                     agree_sim_host=corr(decode(model, host)[skip:n], y_sim[skip:n]))
+            # the delay, anchored to the simulation (no labels): the shift of the spikes' times that best lines their
+            # per-step totals up with the simulated chip's
+            tot = sim.sum(1)
+            def align(times, shifts):
+                best = max(((corr(bin_counts(times - d, feat_ok, writes, width).sum(1), tot), d) for d in shifts))
+                return best[1], best[0]
+            shifts = np.arange(0, 0.0201, 0.0001)
+            feat_ok = feat
+            d_host, r_host = align(arr, shifts)
+            r.update(delay_ms_laptop_clock=1e3 * d_host, totals_r_laptop_clock=r_host)
+            shifted = bin_counts(arr - d_host, feat, writes, width)
+            r.update(agree_trained_shifted=corr(decode(model, shifted)[skip:n], ref[skip:n]),
+                     agree_sim_shifted=corr(decode(model, shifted)[skip:n], y_sim[skip:n]))
+            ok = np.isfinite(cts)
+            r['chip_timestamps'] = bool(len(cts) and ok.mean() > 0.99 and np.ptp(cts[ok]) > 0)
+            if r['chip_timestamps']:
+                # the chip's own clock, on the laptop's time axis, then anchored the same way: what remains after the
+                # alignment is the spread of the transport (arrival minus when the chip made the spike)
+                tc = cts[ok] * 1e-6
+                tc = tc - tc.min() + arr[ok].min()
+                feat_ok = feat[ok]
+                d_chip, r_chip = align(tc, shifts - 0.005)
+                made = tc - d_chip
+                chipb = bin_counts(made, feat_ok, writes, width)
+                r.update(totals_r_chip_clock=r_chip, transport_ms=np.percentile(1e3 * (arr[ok] - made),
+                                                                                  [5, 50, 95]).round(3).tolist(),
+                         agree_trained_chipclock=corr(decode(model, chipb)[skip:n], ref[skip:n]),
+                         agree_sim_chipclock=corr(decode(model, chipb)[skip:n], y_sim[skip:n]))
+            res['probes'].append(r)
+            print(f"  probe wait {w:5.2f} ms: {r['ms_per_step']:.2f} ms/step | laptop clock: vs trained "
+                  f"{r['agree_trained_host']:.4f}, vs sim {r['agree_sim_host']:.4f}; delay {r['delay_ms_laptop_clock']:.1f}"
+                  f" ms, shifted back: vs trained {r['agree_trained_shifted']:.4f}" +
+                  (f" | chip clock: vs trained {r['agree_trained_chipclock']:.4f}, vs sim "
+                   f"{r['agree_sim_chipclock']:.4f}; transport ms p5/50/95 {r['transport_ms']}"
+                   if r['chip_timestamps'] else ' | no usable chip timestamps'), flush=True)
             json.dump(res, open(a.out, 'w'), indent=1)
     os.makedirs(os.path.dirname(os.path.abspath(a.out)) or '.', exist_ok=True)
     json.dump(res, open(a.out, 'w'), indent=1)
