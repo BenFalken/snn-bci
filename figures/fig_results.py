@@ -152,6 +152,33 @@ def latency_split(ax, exp, eff, big=False):
     ax.set_xlabel("time per output / time between outputs")
 
 
+def latency_log(ax, exp, eff, big=False):
+    """Each decoder's processing time per output, log scale. CPU decoders: their compute time (median, one laptop CPU
+    thread). The Speck SNN: the host's measured share (buffering and readout) plus the chip's own time estimated from
+    Speck's published latency and throughput (tick: the chip's part); the devkit's USB delivery and the lab loop's waits
+    are not processing and are reported apart (Supplementary Note 10)."""
+    decs, rows = fig_final.SETS[exp][0], fig_final.SETS[exp][6]
+    e = eff[eff.experiment == rows].set_index("decoder").reindex(decs)
+    fs = 5.5
+    for i, d in enumerate(decs):
+        v = e.loc[d, "processing_ms"] if d == "speck" else e.loc[d, "latency_ms"]
+        ax.barh(i, v, 0.66, color=style.COLOR[d], zorder=3, left=1e-4)
+        lab = f"{v:.2g} ms" if v >= 0.01 else f"{v * 1e3:.2g} µs"
+        if d == "speck":
+            c = e.loc[d, "chip_est_ms"]
+            ax.plot([c, c], [i - 0.33, i + 0.33], color=style.INK, lw=0.8, zorder=4)
+            lab += f" (chip ≈ {c * 1e3:.0f} µs)"
+        ax.text(v * 1.25, i, lab, va="center", ha="left", fontsize=fs, color=style.INK, zorder=5)
+    ax.set_xscale("log")
+    ax.set_xlim(1e-3, 60)
+    ax.set_yticks(range(len(decs)))
+    ax.set_yticklabels([style.SHORT[d].replace("\n", " ") for d in decs])
+    ax.invert_yaxis()
+    ax.grid(axis="y", visible=False)
+    ax.grid(axis="x", visible=True, which="major")
+    ax.set_xlabel("processing time per output (ms, log scale)")
+
+
 def main():
     fid = pd.read_csv(HERE / "data" / "four_fidelity.csv")
     eff = pd.read_csv(HERE / "data" / "final_efficiency.csv")
@@ -186,7 +213,7 @@ def main():
         else:
             ax.set_ylim(1.0, -0.02)
     grid("fig_results_fidelity", fidelity_with_aegru, fid, h=150)
-    grid("fig_results_latency", with_use(latency_split, eff), eff, h=140)
+    grid("fig_results_latency", with_use(latency_log, eff), eff, h=140)
     import fig_energy_accuracy                    # the energy figure: accuracy against estimated energy (2026-12-03)
     fig_energy_accuracy.main()
     grid("fig_results_energy_measured", with_use(fig_final.energy, eff), eff, h=140)

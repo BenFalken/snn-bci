@@ -143,6 +143,16 @@ def speech_rows():
 LATENCY = DL / "results_latency_all"                     # 2026-12-04: the fresh Speck-laptop run (speck_latency_all.zip)
 WAIT_SWEEP = DL / "results_wait_sweep"                   # 2026-12-03: the host wait swept on training data
 STEPS_PER_OUTPUT = {"motor": 1, "motor_loco": 1, "motor2": 1, "audio": 10, "speech": 4}
+# The chip's own processing time per output, which the devkit's 10 ms USB delivery cycle hides (Supplementary Note 10),
+# estimated from Speck's published figures (Richter et al. 2023, measured at the chip's pins: 3.36 us for an event to
+# cross nine layers; about 30 million events per second per neuron compute unit) and each network's events per output
+# (input events plus every layer's spikes; 2026-12-04: motor from 20 training trials of 6 monkey-I sessions and monkey
+# J's 4, audio from the test stream of N and G (seed 11), speech from the chip's own counts of every layer on the test
+# sentences). Conservative: every event through one unit in turn, plus one full crossing per chip step.
+SPEC_EVENT_US, SPEC_EVENTS_PER_S = 3.36, 30e6
+EVENTS_PER_OUTPUT = {"motor": 165.1, "motor_loco": 165.1, "motor2": 778.9, "audio": 1489.1, "speech": 1708.7}
+chip_est_ms = lambda exp: 1e3 * (EVENTS_PER_OUTPUT[exp] / SPEC_EVENTS_PER_S
+                                 + STEPS_PER_OUTPUT[exp] * SPEC_EVENT_US * 1e-6)
 
 
 def _sweep_fastest(task, steps):
@@ -202,6 +212,7 @@ def efficiency():
         host = B[f"{'motor' if exp in ('motor_loco', 'motor2') else exp}/speck_host"]
         idle_used = idle if np.isfinite(idle) else idle_all
         out.append(dict(experiment=exp, decoder="speck", latency_ms=lat + host["median_ms"], chip_ms=lat,
+                        processing_ms=chip_est_ms(exp) + host["median_ms"], chip_est_ms=chip_est_ms(exp),
                         chip_ms_fastest=_sweep_fastest(task[exp], STEPS_PER_OUTPUT[exp]), host_ms=host["median_ms"],
                         energy_uj=chip_uj + host["energy_uj"], chip_uj=chip_uj, host_uj=host["energy_uj"],
                         chip_mw=mw, idle_mw=idle_used, idle_measured=bool(np.isfinite(idle)),
