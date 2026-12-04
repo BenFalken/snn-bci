@@ -583,12 +583,13 @@ def recurrence_loop(ax, x, y, w, h, color=LSNN, n=8, src=2, seed=3, prev="#6b6f7
     K = 0.5523                                            # cubic approximation of a quarter circle
     yT = top - r - 1.7
     xt = xc - r - 1.8                                     # T, above where the branches join the input arrows
-    xR = xc + r + 2.2                                     # the loop's right extreme
+    # out of the example neuron: a half-circle up to the top line (as the branches are, mirrored), then left to T
     Sx, Sy = xc + r, ys[src]
-    Ry = (Sy + yT) / 2
-    loop = Path([(Sx, Sy), (Sx + K * (xR - Sx), Sy), (xR, Ry + K * (Sy - Ry)), (xR, Ry),
-                 (xR, Ry - K * (Ry - yT)), (xt + K * (xR - xt), yT), (xt, yT)],
-                [Path.MOVETO] + [Path.CURVE4] * 6)
+    Rl = (Sy - yT) / 2                                    # its radius: half the rise
+    cy = yT + Rl
+    loop = Path([(Sx, Sy), (Sx + K * Rl, Sy), (Sx + Rl, cy + K * Rl), (Sx + Rl, cy),
+                 (Sx + Rl, cy - K * Rl), (Sx + K * Rl, yT), (Sx, yT), (xt, yT)],
+                [Path.MOVETO] + [Path.CURVE4] * 6 + [Path.LINETO])
     ax.add_patch(PathPatch(loop, fc="none", ec=color, lw=0.6, zorder=7, capstyle="round"))
     for yy in ys:
         R = (yy - yT) / 2                                 # the half-circle from T (top) to this row (bottom)
