@@ -394,40 +394,59 @@ def taper_arrow(ax, p0, p1, color, w_tail=1.1, w_head=0.5, a_tail=0.15, a_head=1
     im.set_clip_path(shape)
 
 
-def ribbon_arrow(ax, pts, color, w_tail=1.5, w_head=0.6, a_tail=0.12, a_head=0.85, head=1.0, z=4):
-    """A thick arrow along the polyline pts (base first): narrow and most opaque at the head, widening and fading
-    toward the base; one shape, filled with a smooth gradient by distance along the path."""
+def ribbon(ax, pts, wd, al, color, head=None, z=4):
+    """A ribbon along the polyline pts with a width and an opacity per point (one shape, a smooth gradient), ending in
+    an arrowhead of length `head` if given (the head is part of the same shape, at the last point's opacity)."""
     from matplotlib.colors import to_rgb
     from matplotlib.patches import Polygon
-    P = np.asarray(pts, float)
-    seg = np.hypot(*np.diff(P, axis=0).T)
-    s_ = np.concatenate([[0], np.cumsum(seg)])
-    L = s_[-1]
-    keep = s_ <= L - head                                  # the shaft stops where the head begins
-    P, s_ = P[keep], s_[keep]
+    P, wd, al = np.asarray(pts, float), np.asarray(wd, float), np.asarray(al, float)
+    tip = P[-1].copy()
+    if head:
+        s_ = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(P, axis=0).T))])
+        keep = s_ <= s_[-1] - head
+        P, wd, al = P[keep], wd[keep], al[keep]
     tang = np.gradient(P, axis=0)
     tang /= np.hypot(*tang.T)[:, None]
     nrm = np.stack([-tang[:, 1], tang[:, 0]], 1)
-    t = s_ / (L - head)
-    wd = (w_tail + (w_head - w_tail) * t)[:, None] / 2
-    tip = np.asarray(pts[-1], float)
-    end, u = P[-1], tang[-1]
-    hw = w_head * 2.1
-    outline = np.vstack([P + nrm * wd, [end + nrm[-1] * hw / 2, tip, end - nrm[-1] * hw / 2], (P - nrm * wd)[::-1]])
+    half = wd[:, None] / 2
+    mid = [P[-1] + nrm[-1] * wd[-1] * 1.05, tip, P[-1] - nrm[-1] * wd[-1] * 1.05] if head else []
+    outline = np.vstack([P + nrm * half] + ([np.array(mid)] if head else []) + [(P - nrm * half)[::-1]])
     shape = Polygon(outline, closed=True, fc="none", ec="none")
     ax.add_patch(shape)
     x0, y0 = outline.min(0)
     x1, y1 = outline.max(0)
-    gx, gy = np.meshgrid(np.linspace(x0, x1, 260), np.linspace(y0, y1, 120))
-    C = np.vstack([P, tip])
-    sc = np.concatenate([t, [1.0]])
+    nx = int(np.clip((x1 - x0) * 30, 40, 400)); ny = int(np.clip((y1 - y0) * 30, 20, 300))
+    gx, gy = np.meshgrid(np.linspace(x0, x1, nx), np.linspace(y0, y1, ny))
+    C = np.vstack([P, tip]) if head else P
+    A = np.concatenate([al, [al[-1]]]) if head else al
     d2 = (gx[..., None] - C[:, 0]) ** 2 + (gy[..., None] - C[:, 1]) ** 2
-    tt = sc[np.argmin(d2, axis=-1)]                        # each pixel: how far along the path its nearest point is
     img = np.zeros(gx.shape + (4,))
     img[..., :3] = to_rgb(color)
-    img[..., 3] = a_tail + (a_head - a_tail) * tt ** 1.2
+    img[..., 3] = A[np.argmin(d2, axis=-1)]                # each pixel: the opacity at its nearest path point
     im = ax.imshow(img, extent=[x0, x1, y0, y1], origin="lower", interpolation="bilinear", zorder=z, aspect="auto")
     im.set_clip_path(shape)
+
+
+def merging_ribbons(ax, feeders, trunk, color, w_feed=0.32, w_join=1.25, w_head=0.6, a_feed=0.35, a_tail=0.35,
+                    a_head=0.85, head=1.0, z=4):
+    """Several thin strands (feeders, each ending where the trunk starts) that widen as they run in and merge into one
+    trunk ribbon, narrowing and darkening to its arrowhead: drawn as one strand per feeder continued along the trunk,
+    their opacities set so that the overlapping trunk shows the intended gradient."""
+    T = np.asarray(trunk, float)
+    sT = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(T, axis=0).T))])
+    uT = sT / sT[-1]
+    aT = a_tail + (a_head - a_tail) * uT ** 1.2            # the trunk's opacity, all strands together
+    n = len(feeders)
+    aT1 = 1 - (1 - aT) ** (1 / n)                          # each strand's share of it
+    wT = w_join + (w_head - w_join) * uT
+    for F in feeders:
+        F = np.asarray(F, float)
+        sF = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(F, axis=0).T))])
+        uF = sF / sF[-1]
+        wF = w_feed + (w_join - w_feed) * uF ** 1.5
+        aF = a_feed + (aT1[0] - a_feed) * uF ** 2          # visible as a strand, fading to its share at the join
+        ribbon(ax, np.vstack([F, T[1:]]), np.concatenate([wF, wT[1:]]), np.concatenate([aF, aT1[1:]]), color,
+               head=head, z=z)
 
 
 def _bez(p0, p1, p2, p3, n=40):
@@ -461,19 +480,19 @@ def fast_slow_paths(ax, x, y, w, h):
             va="center")
     lanes = [((0.0, 0.08, 0.26, 0.5), SPECK_B, -1, yf), ((0.0, 0.3, 0.6, 1.2), SPECK_C, +1, ysl)]
     for taps, col, sgn, yl in lanes:
-        g = np.array([tx(0) + 1.8, ym + sgn * 2.3])        # where this lane's taps fan in
+        g = np.array([tx(0) + 2.6, ym + sgn * 2.3])        # where this lane's taps join its trunk
+        feeders = []
         for t_ in taps:
             ax.add_patch(Circle((tx(t_), ym + sgn * 0.55), 0.42, fc=col, ec="white", lw=0.3, zorder=8))
-            pth = MP([(tx(t_), ym + sgn * 0.95), (tx(t_), g[1]), (g[0] - 1.4, g[1]), tuple(g)],
-                     [MP.MOVETO, MP.CURVE4, MP.CURVE4, MP.CURVE4])
-            ax.add_patch(FancyArrowPatch(path=pth, arrowstyle="-", color=col, lw=0.4, alpha=0.8, zorder=6))
+            st = (tx(t_), ym + sgn * 0.85)
+            feeders.append(_bez(st, (st[0], g[1]), (g[0] - 0.45 * (g[0] - st[0]), g[1]), g, n=30))
         a0 = (cols[0] - r - 0.6, yl)                       # the lane, entering layer 1
         a1 = (cols[-1] + r + 1.2, yl)                      # ... leaving layer 3
         tip = (hx - 0.85, ym + sgn * 0.7)                  # both merge at the host
-        pts = np.vstack([_bez(g, (g[0] + 0.55 * (a0[0] - g[0]), g[1]), (a0[0] - 0.55 * (a0[0] - g[0]), yl), a0),
-                         np.linspace(a0, a1, 40)[1:],
-                         _bez(a1, (a1[0] + 1.6, yl), (tip[0] - 1.6, tip[1]), tip)[1:]])
-        ribbon_arrow(ax, pts, col, w_tail=1.25)
+        trunk = np.vstack([_bez(g, (g[0] + 0.55 * (a0[0] - g[0]), g[1]), (a0[0] - 0.55 * (a0[0] - g[0]), yl), a0),
+                           np.linspace(a0, a1, 40)[1:],
+                           _bez(a1, (a1[0] + 1.6, yl), (tip[0] - 1.6, tip[1]), tip)[1:]])
+        merging_ribbons(ax, feeders, trunk, col)
     for c in cols:                                         # each layer: fast above, slow below, one see-through body
         box(ax, c - r - 0.45, top - r - 0.45, 2 * r + 0.9, bot - top + 2 * r + 0.9, "#f6ecd2", ec="#e5d3a6", lw=0.4,
             r=0.8, z=5)
@@ -485,6 +504,33 @@ def fast_slow_paths(ax, x, y, w, h):
     txt(ax, cols[1], bot + r + 0.6, "C: slow", size=4.4, color=SPECK_D, ha="center", va="top")
     box(ax, hx - 0.8, ym - 2.4, 1.6, 4.8, di.HOST, ec=di.HOST, lw=0.4, r=0.4, z=8)
     txt(ax, hx, ym + 2.7, "host", size=3.9, color=di.HOST, ha="center")
+
+
+def every_layer_read(ax, x, y, w, h, sizes=(512, 128, 256, 64)):
+    """Speech's readout of every layer, drawn as the speech networks on the chip below: the input lines (white), the
+    three layers (height ~ size), and a green strand rising from each layer that merges with the others into one
+    gradient ribbon into the host readout."""
+    cx = np.linspace(x + 1.5, x + w * 0.70, len(sizes))
+    yc = y + h * 0.62
+    tops = []
+    for i, (c, n) in enumerate(zip(cx, sizes)):
+        hh = min(h - 6.0, 1.6 + 1.6 * np.log2(max(n, 32) / 32))
+        if i:
+            ax.plot([cx[i - 1] + 0.7, c - 0.7], [yc, yc], color=FAINT, lw=0.5, zorder=4)
+        box(ax, c - 0.7, yc - hh / 2, 1.4, hh, "white" if i == 0 else SPECK, ec=FAINT if i == 0 else SPECK, lw=0.5,
+            r=0.5, z=5)
+        txt(ax, c, yc + hh / 2 + 0.35, str(n), size=4.5, color=MUTED, ha="center")
+        tops.append((c, yc - hh / 2 - 0.2))
+    hx = x + w - 1.2
+    hh = 6.0
+    box(ax, hx - 0.8, yc - hh / 2, 1.6, hh, di.HOST, ec=di.HOST, lw=0.5, r=0.5, z=5)
+    txt(ax, hx, yc + hh / 2 + 0.35, "host", size=4.5, color=di.HOST, ha="center")
+    yb = y + 0.9                                           # the strands rise to here, then run right
+    g = np.array([cx[-1] + 1.6, yb])
+    feeders = [_bez((c, t), (c, yb + 0.25 * (t - yb)), (c + 0.5 * (g[0] - c), yb), g, n=40) for c, t in tops[1:]]
+    trunk = _bez(g, (hx - 0.4, yb), (hx, yb), (hx, yc - hh / 2 - 0.1), n=40)
+    merging_ribbons(ax, feeders, trunk, di.HOST, w_feed=0.3, w_join=1.1, w_head=0.55, a_feed=0.45, a_tail=0.3,
+                    a_head=0.9, head=0.9, z=6)
 
 
 def core_box(ax, x, y, w, h):
@@ -509,7 +555,7 @@ def core_box(ax, x, y, w, h):
         elif k == 2:
             fast_slow_paths(ax, gx, gy + 0.2, gw, gh + 0.6)
         else:                                          # as the speech network on the chip, below: every layer read
-            topology(ax, gx + 1.0, gy + 0.2, gw * 0.62, gh + 0.6, [([128, 256, 64], SPECK)], [512], "all")
+            every_layer_read(ax, gx + 1.0, gy - 0.4, gw * 0.75, gh + 1.2)
 
 
 def main():
