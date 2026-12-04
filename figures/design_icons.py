@@ -547,3 +547,48 @@ def layer_readouts(ax, x, y, w, h, color=style.COLOR["speck"], n=3):
         yy = y + 2.4 + i * (h - 3.6) / n
         v = np.exp(-tt * (2.5 + 2 * i)) * 0.9
         ax.plot(x0 + (x1 - x0) * tt, yy + 1.2 - 1.6 * v, color=color, lw=0.6, alpha=0.5 + 0.25 * i, zorder=7)
+
+
+def recurrence_loop(ax, x, y, w, h, color=LSNN, n=8, src=2, seed=3, prev="#6b6f78"):
+    """One recurrent layer at one step (2026-12-03, the user's layout): a darker grey previous layer (left) feeds the
+    orange layer through grey arrows; one example neuron's spike leaves to the right, loops over the top and fans back
+    down on the left into every neuron of the layer, joining the grey input arrows (the recurrence); each neuron's
+    output juts out to the right as a dotted light-orange arrow over a fainter solid one."""
+    from matplotlib.path import Path
+    rng = np.random.default_rng(seed)
+    top, bot = y + 2.6, y + h - 0.6
+    ys = [top + j * (bot - top) / (n - 1) for j in range(n)]
+    r = min(0.55, (bot - top) / (n - 1) * 0.40)
+    xp, xc = x + 1.2, x + w * 0.50                        # previous layer, this layer
+    xj = xp + (xc - xp) * 0.42                            # where the recurrence joins the input arrows
+    xo = x + w - 0.3                                      # outputs end
+    fired = set(rng.choice(n, 3, replace=False).tolist()) | {src}
+    fired_prev = set(rng.choice(n, 3, replace=False).tolist())
+    for j, yy in enumerate(ys):
+        ax.add_patch(Circle((xp, yy), r, fc=prev if j in fired_prev else "white", ec=prev, lw=0.5, zorder=8))
+        arr(ax, (xp + r + 0.1, yy), (xc - r - 0.15, yy), color=FAINT, lw=0.4, head=1.1)          # input
+        # output: a faint solid arrow under a dotted light-orange one
+        ax.add_patch(FancyArrowPatch((xc + r + 0.1, yy), (xo, yy), arrowstyle="-|>,head_length=0.55,head_width=0.32",
+                                     color=LSNN_L, lw=1.3, alpha=0.35, zorder=5, shrinkA=0, shrinkB=0))
+        ax.add_patch(FancyArrowPatch((xc + r + 0.1, yy), (xo, yy), arrowstyle="-|>,head_length=0.45,head_width=0.26",
+                                     color="#e8925a", lw=0.55, ls=(0, (1.2, 1.0)), zorder=6, shrinkA=0, shrinkB=0))
+        ax.add_patch(Circle((xc, yy), r, fc=color if j in fired else "white",
+                            ec=LSNN_D if j == src else color, lw=0.9 if j == src else 0.5, zorder=8))
+    # the loop: out of the example neuron to the right, up and over the layer, down to the junction on the left
+    yT = top - r - 1.3
+    d = 2.2
+    k = 0.9                                               # corner radius
+    loop = Path([(xc + r, ys[src]), (xc + r + d, ys[src]), (xc + r + d, yT), (xc + r, yT),     # out and up
+                 (xj + k, yT),                                                                    # over the top
+                 (xj, yT), (xj, yT + k)],                                                         # round the corner
+                [Path.MOVETO, Path.CURVE4, Path.CURVE4, Path.CURVE4, Path.LINETO, Path.CURVE3, Path.CURVE3])
+    from matplotlib.patches import PathPatch
+    ax.add_patch(PathPatch(loop, fc="none", ec=color, lw=0.6, zorder=7, capstyle="round"))
+    # the fan: from the junction down into every neuron, joining each input arrow
+    for yy in ys:
+        p = Path([(xj, yT + k), (xj, yy), (xj + 0.35 * (xc - xj), yy), (xc - r - 0.12, yy)],
+                 [Path.MOVETO, Path.CURVE4, Path.CURVE4, Path.CURVE4])
+        ax.add_patch(FancyArrowPatch(path=p, arrowstyle="-|>,head_length=0.45,head_width=0.26", color=color, lw=0.45,
+                                     alpha=0.9, zorder=7, shrinkA=0, shrinkB=0))
+    t(ax, xp, bot + r + 0.3, "previous\nlayer", size=3.9, color=MUTED, ha="center", va="top")
+    t(ax, xo, bot + r + 0.3, "out", size=3.9, color=MUTED, ha="right", va="top")

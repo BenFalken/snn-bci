@@ -153,7 +153,7 @@ def core_box(ax, x, y, w, h):
         txt(ax, px, y + 1.8, head, size=5.6, weight="bold", color=LSNN_D)
         gx, gy, gh = px + 0.5, y + 5.6, h - 7.2
         if k == 0:
-            di.recurrence_fan(ax, gx, gy - 0.6, widths[0] - 6.0, gh + 1.0)   # one layer: in, the fan back, out
+            di.recurrence_loop(ax, gx, gy - 1.4, widths[0] - 2.0, gh - 1.4)   # previous layer -> layer, loop back, out
         elif k == 1:
             di.alif_grid(ax, gx, gy, gh, gh)
             ax.add_patch(plt.Circle((gx + gh + 2.2, gy + 2.0), 0.6, fc=LSNN, ec=LSNN, lw=0.5, zorder=8))
