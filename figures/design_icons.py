@@ -580,26 +580,25 @@ def recurrence_loop(ax, x, y, w, h, color=LSNN, n=8, src=2, seed=3, prev="#6b6f7
                                      ls=(0, (1.2, 1.0)), zorder=6, shrinkA=0, shrinkB=0))
         ax.add_patch(Circle((xc, yy), r, fc=color if j in fired else "white",
                             ec=LSNN_D if j == src else color, lw=0.9 if j == src else 0.5, zorder=8))
-    # the loop: one smooth curve out of the example neuron to the right, up, over the layer and down the left side
-    # into the fan's spine (an elliptical arc in three quarter-segments, each tangent to the next)
-    yT, y0 = top - r - 1.7, top - r + 0.6                 # the loop's top; where the fan starts on the spine
-    xR = xc + r + 2.0                                     # the loop's right extreme
+    # the loop: out of the example neuron to the right, up and round over the layer to its top point T, heading left;
+    # from T each branch continues round its own half-circle down the left and back right into one neuron, entering
+    # along that neuron's grey input arrow (the user's sketch, 2026-12-03)
+    K = 0.5523                                            # cubic approximation of a quarter circle
+    yT = top - r - 1.7
+    xt = xc - r - 1.8                                     # T, above where the branches join the input arrows
+    xR = xc + r + 2.2                                     # the loop's right extreme
     Sx, Sy = xc + r, ys[src]
     Ry = (Sy + yT) / 2
-    Tx = (xj + xR) / 2
-    K = 0.5523
-    loop = Path([(Sx, Sy), (Sx + K * (xR - Sx), Sy), (xR, Ry + K * (Sy - Ry)), (xR, Ry),            # out and up
-                 (xR, Ry - K * (Ry - yT)), (Tx + K * (xR - Tx), yT), (Tx, yT),                         # over the top
-                 (Tx - K * (Tx - xj), yT), (xj, y0 - K * (y0 - yT)), (xj, y0)],                      # down the left
-                [Path.MOVETO] + [Path.CURVE4] * 9)
+    loop = Path([(Sx, Sy), (Sx + K * (xR - Sx), Sy), (xR, Ry + K * (Sy - Ry)), (xR, Ry),
+                 (xR, Ry - K * (Ry - yT)), (xt + K * (xR - xt), yT), (xt, yT)],
+                [Path.MOVETO] + [Path.CURVE4] * 6)
     ax.add_patch(PathPatch(loop, fc="none", ec=color, lw=0.6, zorder=7, capstyle="round"))
-    # the fan: nested quarter-ellipse arcs from the spine, each turning right to run along an input arrow
-    room = (xc - r - 1.6) - xj
-    K = 0.5523                                            # cubic approximation of a quarter circle
     for yy in ys:
-        ry, rx = yy - y0, room * (0.30 + 0.70 * (yy - ys[0]) / (ys[-1] - ys[0]))
-        p = Path([(xj, y0), (xj, y0 + K * ry), (xj + rx * (1 - K), yy), (xj + rx, yy), (xc - r - 0.1, yy)],
-                 [Path.MOVETO, Path.CURVE4, Path.CURVE4, Path.CURVE4, Path.LINETO])
+        R = (yy - yT) / 2                                 # the half-circle from T (top) to this row (bottom)
+        rx = min(R, xt - (xp + r + 0.6))                  # flattened only where the previous layer is in the way
+        p = Path([(xt, yT), (xt - K * rx, yT), (xt - rx, yT + R * (1 - K)), (xt - rx, yT + R),
+                  (xt - rx, yT + R * (1 + K)), (xt - K * rx, yy), (xt, yy), (xc - r - 0.1, yy)],
+                 [Path.MOVETO] + [Path.CURVE4] * 6 + [Path.LINETO])
         ax.add_patch(FancyArrowPatch(path=p, arrowstyle=HEAD, color=color, lw=0.45, alpha=0.9, zorder=7,
                                      shrinkA=0, shrinkB=0))
     t(ax, xp, bot + r + 0.3, "previous\nlayer", size=3.9, color=MUTED, ha="center", va="top")
