@@ -580,15 +580,21 @@ def recurrence_loop(ax, x, y, w, h, color=LSNN, n=8, src=2, seed=3, prev="#6b6f7
                                      ls=(0, (1.2, 1.0)), zorder=6, shrinkA=0, shrinkB=0))
         ax.add_patch(Circle((xc, yy), r, fc=color if j in fired else "white",
                             ec=LSNN_D if j == src else color, lw=0.9 if j == src else 0.5, zorder=8))
-    # the loop: out of the example neuron to the right, up and over the layer, round to the spine on the left
-    yT = top - r - 1.3
-    d, k = 2.0, 0.9
-    loop = Path([(xc + r, ys[src]), (xc + r + d, ys[src]), (xc + r + d, yT), (xc + r, yT), (xj + k, yT),
-                 (xj, yT), (xj, yT + k)],
-                [Path.MOVETO, Path.CURVE4, Path.CURVE4, Path.CURVE4, Path.LINETO, Path.CURVE3, Path.CURVE3])
+    # the loop: one smooth curve out of the example neuron to the right, up, over the layer and down the left side
+    # into the fan's spine (an elliptical arc in three quarter-segments, each tangent to the next)
+    yT, y0 = top - r - 1.7, top - r + 0.6                 # the loop's top; where the fan starts on the spine
+    xR = xc + r + 2.0                                     # the loop's right extreme
+    Sx, Sy = xc + r, ys[src]
+    Ry = (Sy + yT) / 2
+    Tx = (xj + xR) / 2
+    K = 0.5523
+    loop = Path([(Sx, Sy), (Sx + K * (xR - Sx), Sy), (xR, Ry + K * (Sy - Ry)), (xR, Ry),            # out and up
+                 (xR, Ry - K * (Ry - yT)), (Tx + K * (xR - Tx), yT), (Tx, yT),                         # over the top
+                 (Tx - K * (Tx - xj), yT), (xj, y0 - K * (y0 - yT)), (xj, y0)],                      # down the left
+                [Path.MOVETO] + [Path.CURVE4] * 9)
     ax.add_patch(PathPatch(loop, fc="none", ec=color, lw=0.6, zorder=7, capstyle="round"))
     # the fan: nested quarter-ellipse arcs from the spine, each turning right to run along an input arrow
-    y0, room = yT + k, (xc - r - 1.6) - xj
+    room = (xc - r - 1.6) - xj
     K = 0.5523                                            # cubic approximation of a quarter circle
     for yy in ys:
         ry, rx = yy - y0, room * (0.30 + 0.70 * (yy - ys[0]) / (ys[-1] - ys[0]))
