@@ -368,50 +368,76 @@ def draw_header(ax):
     return dy + dh
 
 
+def taper_arrow(ax, p0, p1, color, w_tail=1.1, w_head=0.5, a_tail=0.15, a_head=1.0, head=0.95, z=6):
+    """A thick arrow from p0 (its base) to p1: narrow and opaque at the head, widening and fading toward the base (one
+    shape, filled with a smooth gradient along the arrow)."""
+    from matplotlib.colors import to_rgb
+    from matplotlib.patches import Polygon
+    p0, p1 = np.asarray(p0, float), np.asarray(p1, float)
+    d = p1 - p0
+    L = np.hypot(*d)
+    u = d / L
+    nrm = np.array([-u[1], u[0]])
+    end = p1 - u * head
+    hw = w_head * 2.0
+    shape = Polygon([p0 + nrm * w_tail / 2, end + nrm * w_head / 2, end + nrm * hw / 2, p1, end - nrm * hw / 2,
+                     end - nrm * w_head / 2, p0 - nrm * w_tail / 2], closed=True, fc="none", ec="none")
+    ax.add_patch(shape)
+    pts = np.array(shape.get_xy())
+    x0, x1, y0, y1 = pts[:, 0].min(), pts[:, 0].max(), pts[:, 1].min(), pts[:, 1].max()
+    gx, gy = np.meshgrid(np.linspace(x0, x1, 120), np.linspace(y0, y1, 60))
+    t = np.clip(((gx - p0[0]) * u[0] + (gy - p0[1]) * u[1]) / max(L - head, 1e-6), 0, 1)
+    img = np.zeros(gx.shape + (4,))
+    img[..., :3] = to_rgb(color)
+    img[..., 3] = a_tail + (a_head - a_tail) * t ** 1.3
+    im = ax.imshow(img, extent=[x0, x1, y0, y1], origin="lower", interpolation="bilinear", zorder=z, aspect="auto")
+    im.set_clip_path(shape)
+
+
 def fast_slow_paths(ax, x, y, w, h):
-    """Speech's fast and slow paths: a timeline of the input's past (now at its right end) whose taps split in two:
-    networks A + B read the last 0.5 s (0, 80, 260, 500 ms; dark), network C reaches 1.2 s back (0, 300, 600,
-    1,200 ms; light). Each set of taps is routed through its own bending chain of layers, and the two chains combine at
-    the host readout (green)."""
+    """Speech's fast and slow paths as one network: three layers of stacked neurons, each layer's upper neurons the fast
+    networks A + B (dark), its lower ones the slow network C (light), as they share the chip. A timeline of the input's
+    past (now at its right end) feeds them: A + B's taps reach 0.5 s back (0, 80, 260, 500 ms), C's 1.2 s (0, 300,
+    600, 1,200 ms). Each lane runs straight through the layers, and the two combine at the host readout (green)."""
     from matplotlib.path import Path as MP
-    tw = w * 0.30                                          # the timeline
-    x = x + 3.2                                            # room for its "-1.2 s" label on the left
-    w = w - 3.2
-    ym = y + h * 0.50
+    x, w = x + 3.2, w - 3.2                                # room for the timeline's "-1.2 s"
+    tw = w * 0.27
     T0s = 1.2
-    tx = lambda t: x + tw * (1 - t / T0s)                  # seconds back -> x
+    tx = lambda t: x + tw * (1 - t / T0s)
+    top, bot = y + 1.4, y + h - 2.8
+    n_f, n_s = 5, 3                                        # neurons per layer drawn: fast above, slow below
+    ys = np.linspace(top, bot, n_f + n_s)
+    r = (ys[1] - ys[0]) * 0.42
+    yf, ysl = ys[:n_f].mean(), ys[n_f:].mean()             # the lanes' centres
+    ym = (ys[n_f - 1] + ys[n_f]) / 2                       # the timeline, between the lanes
+    cols = np.linspace(x + tw + 4.2, x + w - 6.0, 3)       # the three layers
+    hx = x + w - 0.9                                       # the host
     ax.plot([tx(T0s), tx(0)], [ym, ym], color=FAINT, lw=0.5, zorder=6)
     for t_, lab in ((1.2, "−1.2 s"), (0, "0")):
         txt(ax, tx(t_) + (-0.4 if t_ else 0.4), ym, lab, size=3.9, color=MUTED, ha="right" if t_ else "left",
             va="center")
-    hx, hy = x + w - 0.8, ym                               # the host readout
-    paths = [((0.0, 0.08, 0.26, 0.5), SPECK_B, -1, "A + B: fast"), ((0.0, 0.3, 0.6, 1.2), SPECK_C, +1, "C: slow")]
-    for taps, col, sgn, lab in paths:
-        # the taps: dots on the timeline, offset up (fast) or down (slow) so both sets show
-        for t_ in taps:                                    # fast taps just above the line, slow just below
-            ax.add_patch(Circle((tx(t_), ym + sgn * 0.55), 0.42, fc=col, ec="white", lw=0.3, zorder=8))
-        # each tap's line gathers into the start of its chain
-        sx, sy = x + tw + 2.4, ym + sgn * h * 0.20
+    lanes = [((0.0, 0.08, 0.26, 0.5), SPECK_B, -1, yf), ((0.0, 0.3, 0.6, 1.2), SPECK_C, +1, ysl)]
+    for taps, col, sgn, yl in lanes:
+        gx = cols[0] - 3.2                                 # the taps gather here, then one arrow into layer 1
         for t_ in taps:
-            pth = MP([(tx(t_), ym + sgn * 0.95), (tx(t_), ym + sgn * h * 0.16), (sx - 1.6, sy), (sx, sy)],
+            ax.add_patch(Circle((tx(t_), ym + sgn * 0.55), 0.42, fc=col, ec="white", lw=0.3, zorder=8))
+            pth = MP([(tx(t_), ym + sgn * 0.95), (tx(t_), yl), (gx - 1.2, yl), (gx, yl)],
                      [MP.MOVETO, MP.CURVE4, MP.CURVE4, MP.CURVE4])
-            ax.add_patch(FancyArrowPatch(path=pth, arrowstyle="-", color=col, lw=0.45, alpha=0.9, zorder=6))
-        # the chain: a bending path (out, away from the midline, and back in to the host) with three layers on it
-        c = [(sx, sy), (sx + (hx - sx) * 0.35, sy + sgn * h * 0.17), (sx + (hx - sx) * 0.75, sy + sgn * h * 0.06),
-             (hx - 0.9, hy + sgn * 0.6)]
-        ax.add_patch(FancyArrowPatch(path=MP(c, [MP.MOVETO, MP.CURVE4, MP.CURVE4, MP.CURVE4]),
-                                     arrowstyle="-|>,head_length=0.8,head_width=0.5", color=col, lw=0.6, zorder=6,
-                                     shrinkA=0, shrinkB=0))
-        B = lambda u: tuple((1 - u) ** 3 * np.array(c[0]) + 3 * (1 - u) ** 2 * u * np.array(c[1])
-                            + 3 * (1 - u) * u ** 2 * np.array(c[2]) + u ** 3 * np.array(c[3]))
-        for u, hh in ((0.18, 1.6), (0.45, 2.4), (0.72, 1.4)):
-            bx, by = B(u)
-            box(ax, bx - 0.55, by - hh / 2, 1.1, hh, col, ec=col, lw=0.4, r=0.35, z=7)
-        lx, ly = B(0.45)
-        txt(ax, lx, ly - sgn * 2.3, lab, size=4.4, color=col if sgn < 0 else SPECK_D, ha="center",
-            va="top" if sgn < 0 else "bottom")                     # inside, between the two paths
-    box(ax, hx - 0.8, hy - 2.4, 1.6, 4.8, di.HOST, ec=di.HOST, lw=0.4, r=0.4, z=8)
-    txt(ax, hx, hy + 2.7, "host", size=3.9, color=di.HOST, ha="center")
+            ax.add_patch(FancyArrowPatch(path=pth, arrowstyle="-", color=col, lw=0.4, alpha=0.8, zorder=6))
+        taper_arrow(ax, (gx, yl), (cols[0] - r - 0.2, yl), col)
+        for c0, c1 in zip(cols[:-1], cols[1:]):           # straight through the layers
+            taper_arrow(ax, (c0 + r + 0.2, yl), (c1 - r - 0.2, yl), col)
+        taper_arrow(ax, (cols[-1] + r + 0.2, yl), (hx - 0.9, ym + sgn * 0.9), col)   # combine at the host
+    for c in cols:                                         # each layer: fast neurons above, slow below, one body
+        box(ax, c - r - 0.45, top - r - 0.45, 2 * r + 0.9, bot - top + 2 * r + 0.9, "#f6ecd2", ec="#e5d3a6", lw=0.4,
+            r=0.8, z=5)
+        for j, yy in enumerate(ys):
+            col = SPECK_B if j < n_f else SPECK_C
+            ax.add_patch(Circle((c, yy), r, fc=col, ec="white", lw=0.3, zorder=8))
+    txt(ax, cols[1], top - r - 0.6, "A + B: fast", size=4.4, color=SPECK_B, ha="center", va="bottom")
+    txt(ax, cols[1], bot + r + 0.6, "C: slow", size=4.4, color=SPECK_D, ha="center", va="top")
+    box(ax, hx - 0.8, ym - 2.4, 1.6, 4.8, di.HOST, ec=di.HOST, lw=0.4, r=0.4, z=8)
+    txt(ax, hx, ym + 2.7, "host", size=3.9, color=di.HOST, ha="center")
 
 
 def core_box(ax, x, y, w, h):
@@ -434,7 +460,7 @@ def core_box(ax, x, y, w, h):
         elif k == 1:
             di.soft_reset_trace(ax, gx, gy, gw, gh)
         elif k == 2:
-            fast_slow_paths(ax, gx, gy + 0.8, gw, gh)
+            fast_slow_paths(ax, gx, gy + 0.2, gw, gh + 0.6)
         else:                                          # as the speech network on the chip, below: every layer read
             topology(ax, gx + 1.0, gy + 0.2, gw * 0.62, gh + 0.6, [([128, 256, 64], SPECK)], [512], "all")
 
