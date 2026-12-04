@@ -368,6 +368,52 @@ def draw_header(ax):
     return dy + dh
 
 
+def fast_slow_paths(ax, x, y, w, h):
+    """Speech's fast and slow paths: a timeline of the input's past (now at its right end) whose taps split in two:
+    networks A + B read the last 0.5 s (0, 80, 260, 500 ms; dark), network C reaches 1.2 s back (0, 300, 600,
+    1,200 ms; light). Each set of taps is routed through its own bending chain of layers, and the two chains combine at
+    the host readout (green)."""
+    from matplotlib.path import Path as MP
+    tw = w * 0.30                                          # the timeline
+    x = x + 3.2                                            # room for its "-1.2 s" label on the left
+    w = w - 3.2
+    ym = y + h * 0.50
+    T0s = 1.2
+    tx = lambda t: x + tw * (1 - t / T0s)                  # seconds back -> x
+    ax.plot([tx(T0s), tx(0)], [ym, ym], color=FAINT, lw=0.5, zorder=6)
+    for t_, lab in ((1.2, "−1.2 s"), (0, "0")):
+        txt(ax, tx(t_) + (-0.4 if t_ else 0.4), ym, lab, size=3.9, color=MUTED, ha="right" if t_ else "left",
+            va="center")
+    hx, hy = x + w - 0.8, ym                               # the host readout
+    paths = [((0.0, 0.08, 0.26, 0.5), SPECK_B, -1, "A + B: fast"), ((0.0, 0.3, 0.6, 1.2), SPECK_C, +1, "C: slow")]
+    for taps, col, sgn, lab in paths:
+        # the taps: dots on the timeline, offset up (fast) or down (slow) so both sets show
+        for t_ in taps:                                    # fast taps just above the line, slow just below
+            ax.add_patch(Circle((tx(t_), ym + sgn * 0.55), 0.42, fc=col, ec="white", lw=0.3, zorder=8))
+        # each tap's line gathers into the start of its chain
+        sx, sy = x + tw + 2.4, ym + sgn * h * 0.20
+        for t_ in taps:
+            pth = MP([(tx(t_), ym + sgn * 0.95), (tx(t_), ym + sgn * h * 0.16), (sx - 1.6, sy), (sx, sy)],
+                     [MP.MOVETO, MP.CURVE4, MP.CURVE4, MP.CURVE4])
+            ax.add_patch(FancyArrowPatch(path=pth, arrowstyle="-", color=col, lw=0.45, alpha=0.9, zorder=6))
+        # the chain: a bending path (out, away from the midline, and back in to the host) with three layers on it
+        c = [(sx, sy), (sx + (hx - sx) * 0.35, sy + sgn * h * 0.17), (sx + (hx - sx) * 0.75, sy + sgn * h * 0.06),
+             (hx - 0.9, hy + sgn * 0.6)]
+        ax.add_patch(FancyArrowPatch(path=MP(c, [MP.MOVETO, MP.CURVE4, MP.CURVE4, MP.CURVE4]),
+                                     arrowstyle="-|>,head_length=0.8,head_width=0.5", color=col, lw=0.6, zorder=6,
+                                     shrinkA=0, shrinkB=0))
+        B = lambda u: tuple((1 - u) ** 3 * np.array(c[0]) + 3 * (1 - u) ** 2 * u * np.array(c[1])
+                            + 3 * (1 - u) * u ** 2 * np.array(c[2]) + u ** 3 * np.array(c[3]))
+        for u, hh in ((0.18, 1.6), (0.45, 2.4), (0.72, 1.4)):
+            bx, by = B(u)
+            box(ax, bx - 0.55, by - hh / 2, 1.1, hh, col, ec=col, lw=0.4, r=0.35, z=7)
+        lx, ly = B(0.45)
+        txt(ax, lx, ly - sgn * 2.3, lab, size=4.4, color=col if sgn < 0 else SPECK_D, ha="center",
+            va="top" if sgn < 0 else "bottom")                     # inside, between the two paths
+    box(ax, hx - 0.8, hy - 2.4, 1.6, 4.8, di.HOST, ec=di.HOST, lw=0.4, r=0.4, z=8)
+    txt(ax, hx, hy + 2.7, "host", size=3.9, color=di.HOST, ha="center")
+
+
 def core_box(ax, x, y, w, h):
     """The Speck SNN's four memory mechanisms, each under the LSNN mechanism it stands in for (orange): input delays for
     synaptic filters, soft reset for recurrence, a fast and a slow path for the adaptive threshold, and a readout of
@@ -388,9 +434,9 @@ def core_box(ax, x, y, w, h):
         elif k == 1:
             di.soft_reset_trace(ax, gx, gy, gw, gh)
         elif k == 2:
-            di.fast_slow(ax, gx + 7.0, gy, gw - 7.0, gh)
-        else:
-            di.layer_readouts(ax, gx, gy, gw * 0.8, gh)
+            fast_slow_paths(ax, gx, gy + 0.8, gw, gh)
+        else:                                          # as the speech network on the chip, below: every layer read
+            topology(ax, gx + 1.0, gy + 0.2, gw * 0.62, gh + 0.6, [([128, 256, 64], SPECK)], [512], "all")
 
 
 def main():
