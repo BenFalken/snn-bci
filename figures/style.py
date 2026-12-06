@@ -66,3 +66,22 @@ def save(fig, path):
     for ext in (".pdf", ".svg", ".png"):
         fig.savefig(str(path) + ext, bbox_inches="tight", facecolor="white")
     plt.close(fig)
+
+
+
+def enlarge_text(small=1.2, large=1.08, cut=6.0):
+    """Design figures: from here on, every Axes.text/annotate is drawn larger (labels under `cut` pt by `small`,
+    headings by `large`). Applied while drawing, so layouts that measure text see the final sizes."""
+    import matplotlib.axes as maxes
+    for name in ("text", "annotate"):
+        orig = getattr(maxes.Axes, name)
+        if getattr(orig, "_enlarged", False):
+            continue
+
+        def wrapped(self, *a, _orig=orig, **k):
+            for key in ("fontsize", "size"):
+                if key in k and isinstance(k[key], (int, float)):
+                    k[key] = k[key] * (small if k[key] < cut else large)
+            return _orig(self, *a, **k)
+        wrapped._enlarged = True
+        setattr(maxes.Axes, name, wrapped)

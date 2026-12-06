@@ -80,7 +80,7 @@ def mem_line(ax, x, y, w, reach=1.3, shade=None, word=None, ahead=None):
         va="center" if reach < 0.5 else "bottom", ha="right" if reach < 0.5 else "left")
     if ahead:
         ax.add_patch(Rectangle((f(0), y - 1.9), f(ahead) - f(0), 1.3, fc="#e3e6ec", ec="none", zorder=2))
-        txt(ax, f(ahead), y - 2.3, "look-ahead", size=4.7, color=MUTED, ha="right", va="bottom")
+        txt(ax, f(0) + 0.5, y - 2.3, "look-ahead", size=4.7, color=MUTED, ha="left", va="bottom")
     if shade:
         a, b, lab = shade
         ax.add_patch(Rectangle((f(a), y - 3.4), f(b) - f(a), 1.3, fc="#e3e6ec", ec="none", zorder=2))
@@ -179,13 +179,14 @@ COLS = [
          train="noise", tnotes=["input noise and offset", "dropout", "loss: spectrum and its frame-to-frame change"]),
     dict(name="Speech", inp="graded", ylab="256 features", step="20 ms", days=("gain", "g"), topo=(256, [1024, 1024], 41, "classes"),
          mem=dict(reach=1.3, word=0.5),
-         out="phonemes", stages=1, rnotes=["both layers, 1 EMA stage", "41 phoneme classes"],
+         out="phonemes", stages=1, rnotes=["both layers, 1 EMA stage", "41 classes"],
          train="noise", tnotes=["input noise and offset", "dropout", "loss: CTC"]),
 ]
 
 
 def main():
     style.apply()
+    style.enlarge_text()
     plt.rcParams["font.sans-serif"] = ["Arial", "Arial Unicode MS", "DejaVu Sans"]
     fig = plt.figure(figsize=(W * style.MM, H * style.MM))
     ax = fig.add_axes([0, 0, 1, 1])

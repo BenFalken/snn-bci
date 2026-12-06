@@ -94,7 +94,7 @@ def budget_bars(ax, x, y, w, nets, h=2.2, gap=0.6):
             ax.add_patch(Rectangle((x + w * n_ch * t / 512, yy), w * n_ch / 512, h, fc=color, ec="white", lw=0.6,
                                    zorder=4, alpha=0.9))
         if lab:
-            txt(ax, x + w + 0.8, yy + h / 2, lab, size=4.9, color=MUTED, va="center")
+            txt(ax, x + w + 0.8, yy + h / 2, lab, size=4.1, color=MUTED, va="center")   # rows are tight: stays small
 
 
 def raster(ax, x, y, w, h, frac, seed, color=SPECK, nx=34, ny=6):
@@ -127,7 +127,7 @@ def tline(ax, x, y, w, taps, shade=None, traces=None, ahead=None, color=SPECK, s
         txt(ax, (f(a) + f(b)) / 2, y - 2.9, lab, size=4.8, color=MUTED, ha="center", va="bottom")
     if ahead:
         ax.add_patch(Rectangle((f(0), y - 2.6), f(ahead) - f(0), 2.6, fc="#e3e6ec", ec="none", zorder=2))
-        txt(ax, f(ahead), y - 2.9, "look-ahead", size=4.8, color=MUTED, ha="right", va="bottom")
+        txt(ax, f(0) + 0.5, y - 2.9, "look-ahead", size=4.8, color=MUTED, ha="left", va="bottom")
     if traces:
         n = 40
         for k in range(n):
@@ -156,7 +156,7 @@ def input_axes(ax, x, y0, s, i):
         ax.plot([a, b], [ya, ya], color=FAINT, lw=0.5, zorder=4)
     if days:
         b2 = blocks[1]
-        txt(ax, (b2[0] + b2[1]) / 2, ya + 0.25, "event where z ≥ 0.5", size=4.6, color=INK, ha="center", va="top")
+        txt(ax, b2[0] + 0.3, ya + 0.25, "event where z ≥ 0.5", size=4.6, color=INK, ha="left", va="top")
         m = (gx0 + gx1) / 2
         for dx in (-0.45, 0.25):
             ax.plot([m + dx, m + dx + 0.4], [ya + 0.5, ya - 0.5], color=FAINT, lw=0.5, zorder=4)
@@ -607,6 +607,7 @@ def core_box(ax, x, y, w, h):
 
 def main():
     style.apply()
+    style.enlarge_text()
     plt.rcParams["font.sans-serif"] = ["Arial", "Arial Unicode MS", "DejaVu Sans"]   # true bold, arrow glyphs
     fig = plt.figure(figsize=(W * style.MM, H * style.MM))
     ax = fig.add_axes([0, 0, 1, 1])

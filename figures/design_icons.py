@@ -28,9 +28,12 @@ def badge(ax, x, y, n):
 
 def numbered_notes(ax, items, y, size=5.1):
     """Notes after numbered markers, one per (x, text), side by side under the part of the drawing they describe."""
+    rend, inv, end = ax.figure.canvas.get_renderer(), ax.transData.inverted(), -1e9
     for k, (x, s) in enumerate(items):
+        x = max(x, end + 1.6)                          # never run into the previous note
         badge(ax, x + 1.0, y, k + 1)
-        ax.text(x + 2.5, y, s, fontsize=size, color=INK, ha="left", va="center", zorder=9)
+        tx = ax.text(x + 2.5, y, s, fontsize=size, color=INK, ha="left", va="center", zorder=9)
+        end = inv.transform(tx.get_window_extent(rend).get_points())[1, 0]
 
 
 def fitted_label(ax, x, yc, s, h, size=4.6):
@@ -110,7 +113,7 @@ def threshold_trace(ax, x, y, w, h, label=False):
     for s in spikes:
         ax.plot([X(s)] * 2, [y + h, y + h - 1.2], color=INK, lw=0.6, zorder=8)
     if label:                                          # what is drawn: the spike threshold, raised by each spike
-        t(ax, X(T), Y(1) + 0.25, "resting threshold", size=3.9, color=PLAIN, ha="right", va="top")
+        t(ax, X(T) + 0.6, Y(1), "resting\nthreshold", size=3.9, color=PLAIN, ha="left", va="center")   # clear of the spikes
         k = int(np.argmax(th))
         t(ax, X(k) - 0.4, Y(th[k]) - 0.15, "rises with each spike", size=3.9, color=LSNN_D, ha="right", va="bottom")
         t(ax, X(T), Y(th[spikes[-1]]) - 1.6, "decays over 500 ms", size=3.9, color=LSNN_D, ha="right", va="bottom")
