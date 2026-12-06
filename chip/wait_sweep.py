@@ -11,6 +11,12 @@ follows the network it should be running:
     probes          with --probe-waits: the host polls the chip through each step and logs each spike's laptop
                     arrival and the chip's own timestamp; agreement with spikes binned by either clock, and the
                     transport delay (arrival minus the chip's time, offset by the fastest spike)
+    stream          with --stream-ms: no wait at all. The host sends each step's events at the step's real time
+                    (e.g. every 4 ms, as a BCI would), reads output continuously, and files each spike under its step
+                    by the devkit's own timestamp (its stopwatch enabled; 2026-12-06: the earlier runs left it off,
+                    so every timestamp read 0). Agreement with spikes filed by the chip's clock and, for comparison,
+                    by the laptop's arrival time; each clock's constant offset is found by aligning per-step totals
+                    with the simulated chip (no labels)
     spill_r         correlation of the chip's last-layer spike counts with the simulation's ONE STEP EARLIER, against
                     same_r at the same step: a late spike raises spill_r
     spike_ratio     the chip's last-layer spikes / the simulation's
@@ -122,6 +128,50 @@ def bin_counts(times, feat, writes, width):
     return c
 
 
+def stream(dev, ev, step_s, poll_s=5e-5, drain_s=0.1):
+    """Real-time streaming, no wait: step t's events are written at t * step_s; output is read throughout. Returns per
+    spike: laptop arrival (s since start), devkit timestamp (s since the stopwatch's reset at the start), neuron; and
+    how many steps were written more than one step late."""
+    spike = dev.samna.speck2f.event.Spike
+    last = dev.cores[-1]
+    sw = dev.device.get_stop_watch()
+    sw.set_enable_value(True)
+    arr, ts, feat = [], [], []
+
+    def take():
+        now = time.perf_counter() - t0
+        for e in dev.output_sink.get_events():
+            if isinstance(e, spike) and e.layer == last:
+                arr.append(now); ts.append(float(getattr(e, 'timestamp', np.nan)) * 1e-6); feat.append(e.feature)
+    frames = torch.as_tensor(ev, dtype=torch.float32)[:, None, :, None, None]
+    dev.output_sink.get_events()
+    sw.start(reset=True)
+    t0 = time.perf_counter()
+    late = 0
+    for t, frame in enumerate(frames):
+        due = t * step_s
+        while time.perf_counter() - t0 < due:
+            take()
+            time.sleep(poll_s)
+        late += (time.perf_counter() - t0) > due + step_s
+        if frame.sum() >= 1:
+            dev.input_source.write(dev._events(frame, dev.cores[0]))
+    stop = time.perf_counter() - t0 + drain_s
+    while time.perf_counter() - t0 < stop:
+        take()
+        time.sleep(0.001)
+    return np.array(arr), np.array(ts), np.array(feat, int), int(late)
+
+
+def grid_counts(times, feat, step_s, n, width):
+    """Spikes -> per-step counts on a fixed time grid (step k covers [k, k+1) * step_s); spikes outside are dropped."""
+    k = np.floor(times / step_s).astype(int)
+    ok = (k >= 0) & (k < n)
+    c = np.zeros((n, width))
+    np.add.at(c, (k[ok], feat[ok]), 1)
+    return c
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('task', choices=['motor', 'audio'])
@@ -135,6 +185,8 @@ def main():
     p.add_argument('--nochip', action='store_true')
     p.add_argument('--probe-waits', type=float, nargs='*', default=[], help='ms: also run the arrival probe at these '
                    "waits: each spike's laptop arrival time and chip timestamp; counts binned by either")
+    p.add_argument('--stream-ms', type=float, nargs='*', default=[], help='ms per step: also run real-time streaming '
+                   'with no wait, spikes filed by the devkit timestamp (e.g. 4 for motor and audio)')
     p.add_argument('--out', required=True)
     a = p.parse_args()
     torch.set_num_threads(1)
@@ -217,6 +269,41 @@ def main():
                   (f" | chip clock: vs trained {r['agree_trained_chipclock']:.4f}, vs sim "
                    f"{r['agree_sim_chipclock']:.4f}; transport ms p5/50/95 {r['transport_ms']}"
                    if r['chip_timestamps'] else ' | no usable chip timestamps'), flush=True)
+            json.dump(res, open(a.out, 'w'), indent=1)
+        res['streams'] = []
+        tot = sim.sum(1)
+        for s_ms in a.stream_ms:
+            step_s = s_ms / 1e3
+            dev = chip.Devkit(stacks[0][0], ev.shape[1], devkit=a.devkit, wait_time=0.0)
+            dev.reset()
+            arr, ts, feat, late = stream(dev, ev, step_s)
+            dev.close()
+            r = dict(step_ms=s_ms, steps=len(ev), late_steps=late, spikes=int(len(arr)),
+                     spike_ratio=float(len(arr) / max(sim.sum(), 1)))
+            offsets = np.arange(-0.003, 0.0251, 0.0001)
+            for clock, times in (('chip', ts), ('laptop', arr)):
+                okc = np.isfinite(times)
+                if clock == 'chip' and not (okc.mean() > 0.99 and np.ptp(times[okc]) > 0):
+                    r['chip_timestamps'] = False
+                    continue
+                tt, ff = times[okc], feat[okc]
+                best_r, d = max((corr(grid_counts(tt - d, ff, step_s, len(ev), width).sum(1), tot), d) for d in offsets)
+                c = grid_counts(tt - d, ff, step_s, len(ev), width)
+                y = decode(model, c)
+                r.update({f'offset_ms_{clock}': round(1e3 * d, 2), f'totals_r_{clock}': best_r,
+                          f'agree_trained_{clock}': corr(y[skip:n], ref[skip:n]),
+                          f'agree_sim_{clock}': corr(y[skip:n], y_sim[skip:n]),
+                          f'same_r_{clock}': corr(c[1:], sim[1:]), f'spill_r_{clock}': corr(c[1:], sim[:-1])})
+            if r.get('chip_timestamps', True):
+                r['chip_timestamps'] = True
+                okc = np.isfinite(ts)
+                r['arrival_minus_stamp_ms'] = np.percentile(1e3 * (arr[okc] - ts[okc]), [5, 50, 95]).round(3).tolist()
+            res['streams'].append(r)
+            print(f"  stream {s_ms:.1f} ms/step, no wait: {late} steps late | " +
+                  (f"chip clock: vs trained {r['agree_trained_chip']:.4f}, vs sim {r['agree_sim_chip']:.4f} "
+                   f"(offset {r['offset_ms_chip']} ms) | " if r['chip_timestamps'] else 'no chip timestamps | ') +
+                  f"laptop clock: vs trained {r['agree_trained_laptop']:.4f}, vs sim {r['agree_sim_laptop']:.4f} "
+                  f"(offset {r['offset_ms_laptop']} ms) | x{r['spike_ratio']:.2f} spikes", flush=True)
             json.dump(res, open(a.out, 'w'), indent=1)
     os.makedirs(os.path.dirname(os.path.abspath(a.out)) or '.', exist_ok=True)
     json.dump(res, open(a.out, 'w'), indent=1)
