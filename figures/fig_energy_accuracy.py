@@ -32,8 +32,10 @@ from repo_paths import WORKSPACE
 
 HERE = Path(__file__).parent
 V3 = WORKSPACE / "final_v3"
-EXPS = [("motor1", "Motor (I)", "cc", "velocity correlation"), ("motor2", "Motor (II)", "cc", "velocity correlation"),
-        ("audio", "Audio", "band_r", "mel-band correlation"), ("speech", "Speech", "per", "phoneme error (5-gram)")]
+EXPS = [("motor1", "Motor (I): monkeys I and L", "cc", "velocity correlation"),
+        ("motor2", "Motor (II): monkey J", "cc", "velocity correlation"),
+        ("audio", "Audio: heard words", "band_r", "mel-band correlation"),
+        ("speech", "Speech: attempted speech", "per", "phoneme error (5-gram)")]   # titles as in fig_results
 ORDER = {"motor1": ["kf", "wf", "lstm", "qrnn", "lsnn", "speck"], "motor2": ["kf", "wf", "lstm", "qrnn", "lsnn", "speck"],
          "audio": ["kf", "wf", "gru", "lstm", "lsnn", "speck"], "speech": ["kf", "wf", "lstm", "paper_rnn", "lsnn", "speck"]}
 # parameters as deployed (counted from the trained sizes; the Speck SNN: chip weights + host readout)
@@ -123,7 +125,8 @@ def main():
     t.to_csv(HERE / "data" / "energy_estimates.csv", index=False)
     style.apply()
     fig, axs = plt.subplots(1, 4, figsize=(183 * style.MM, 66 * style.MM))
-    for ax, (exp, title, _, ylab) in zip(axs, EXPS):
+    for k, (ax, (exp, title, _, ylab)) in enumerate(zip(axs, EXPS)):
+        style.panel_label(ax, "abcd"[k], x=-0.3, y=1.04)
         s = t[t.experiment == exp].set_index("decoder").loc[ORDER[exp]]
         for d, r in s.iterrows():
             hl = d in style.HIGHLIGHT
