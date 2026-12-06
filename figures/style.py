@@ -69,9 +69,9 @@ def save(fig, path):
 
 
 
-def enlarge_text(small=1.2, large=1.08, cut=6.0):
-    """Design figures: from here on, every Axes.text/annotate is drawn larger (labels under `cut` pt by `small`,
-    headings by `large`). Applied while drawing, so layouts that measure text see the final sizes."""
+def enlarge_text(small=1.2, large=1.08, cut=6.0, least=5.2):
+    """Design figures: from here on, every Axes.text/annotate is drawn larger (labels under `cut` pt by `small`, but
+    to at least `least` pt; headings by `large`). Applied while drawing, so layouts that measure text see the final sizes."""
     import matplotlib.axes as maxes
     for name in ("text", "annotate"):
         orig = getattr(maxes.Axes, name)
@@ -81,7 +81,7 @@ def enlarge_text(small=1.2, large=1.08, cut=6.0):
         def wrapped(self, *a, _orig=orig, **k):
             for key in ("fontsize", "size"):
                 if key in k and isinstance(k[key], (int, float)):
-                    k[key] = k[key] * (small if k[key] < cut else large)
+                    k[key] = max(k[key] * small, least) if k[key] < cut else k[key] * large
             return _orig(self, *a, **k)
         wrapped._enlarged = True
         setattr(maxes.Axes, name, wrapped)

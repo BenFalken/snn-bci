@@ -240,7 +240,7 @@ def core_map(ax, x, y, placement, s=4.4, g=0.7):
                     ha="center", va="center", zorder=6)
         ax.text(cx + s / 2, cy + 0.25, f"{CORE_KB[c]}K", fontsize=3.2,
                 color="white" if c in placement and placement[c][1] > 0.85 else MUTED, ha="center", va="top",
-                zorder=6)
+                zorder=6).set_fontsize(3.9)                # set after drawing: a tag in a small box, below the floor
     ax.text(x + (3 * s + 2 * g) / 2, y + 3 * s + 2 * g + 1.4, "Speck2f cores", fontsize=4.5, color=CHIP,
             ha="center", va="top", zorder=6)
 
@@ -572,7 +572,7 @@ def ring_buffer(ax, x, y, w, h, taps=(0, 5, 12, 25), ms=(0, 40, 100, 200), seed=
     di.arr(ax, (iend + 0.2, by + bh / 2), (cx0 - 0.1, by + bh / 2), color=FAINT, lw=0.5, head=1.4)
     ax.add_patch(FancyBboxPatch((cx0, by), x + w - cx0, bh, boxstyle="round,pad=0,rounding_size=0.5", fc="#f1eefb",
                                 ec=CHIP, lw=0.6, ls=(0, (2, 1.2)), zorder=5))
-    txt(ax, (cx0 + x + w) / 2, by + bh / 2, "Speck", size=4.2, color=CHIP, ha="center", va="center")
+    txt(ax, (cx0 + x + w) / 2, by + bh / 2, "Speck", size=4.2, color=CHIP, ha="center", va="center").set_fontsize(4.6)
 
 
 def core_box(ax, x, y, w, h):

@@ -115,7 +115,7 @@ def threshold_trace(ax, x, y, w, h, label=False):
     if label:                                          # what is drawn: the spike threshold, raised by each spike
         t(ax, X(T) + 0.6, Y(1), "resting\nthreshold", size=3.9, color=PLAIN, ha="left", va="center")   # clear of the spikes
         k = int(np.argmax(th))
-        t(ax, X(k) - 0.4, Y(th[k]) - 0.15, "rises with each spike", size=3.9, color=LSNN_D, ha="right", va="bottom")
+        t(ax, X(spikes[0]) - 0.6, Y(1.25), "rises with\neach spike", size=3.9, color=LSNN_D, ha="right", va="bottom")
         t(ax, X(T), Y(th[spikes[-1]]) - 1.6, "decays over 500 ms", size=3.9, color=LSNN_D, ha="right", va="bottom")
         t(ax, X(-4), y + h - 0.6, "spikes", size=3.9, color=INK, ha="right", va="center")
 
@@ -493,6 +493,8 @@ def soft_reset_trace(ax, x, y, w, h, color=style.COLOR["speck"]):
             v -= thr
             xs.append(k + 1.0); vs.append(v)
     T = len(inp) + 0.5
+    lab = 8.0                                              # a column for the three line labels, left of the trace
+    x, w = x + lab, w - lab
     X = lambda k: x + w * k / T
     Y = lambda u: y + h * 0.16 + (1.3 - u) / 2.4 * h * 0.84
     xs_, vs_ = np.array([X(k) for k in xs]), np.array(vs)
@@ -501,9 +503,8 @@ def soft_reset_trace(ax, x, y, w, h, color=style.COLOR["speck"]):
     ax.plot([X(0), X(T)], [Y(0)] * 2, color=PLAIN, lw=0.4, zorder=7)                                # zero
     ax.plot([X(0), X(T)], [Y(thr)] * 2, color=PLAIN, lw=0.5, ls=(0, (2, 1.4)), zorder=7)          # threshold
     ax.plot([X(0), X(T)], [Y(floor)] * 2, color=PLAIN, lw=0.5, ls=(0, (0.6, 1.0)), zorder=7)      # floor
-    t(ax, X(0), Y(thr) - 0.3, "threshold", size=3.9, ha="left", va="bottom")
-    t(ax, X(0) - 0.4, Y(0), "0", size=3.9, ha="right", va="center")
-    t(ax, X(T), Y(floor) + 0.3, "floor", size=3.9, ha="right", va="top")
+    for u, s in ((thr, "threshold"), (0.0, "0"), (floor, "floor")):   # one column, each at its own line
+        t(ax, X(0) - 0.6, Y(u), s, size=3.9, ha="right", va="center")
     for k, _ in spk:                                       # the spikes, above
         ax.plot([X(k)] * 2, [y, y + 1.3], color=INK, lw=0.6, zorder=8)
 
