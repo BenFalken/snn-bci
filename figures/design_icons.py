@@ -117,7 +117,30 @@ def threshold_trace(ax, x, y, w, h, label=False):
         k = int(np.argmax(th))
         t(ax, X(spikes[0]) - 0.6, Y(1.25), "rises with\neach spike", size=3.9, color=LSNN_D, ha="right", va="bottom")
         t(ax, X(T), Y(th[spikes[-1]]) - 1.6, "decays over 500 ms", size=3.9, color=LSNN_D, ha="right", va="bottom")
-        t(ax, X(-4), y + h - 0.6, "spikes", size=3.9, color=INK, ha="right", va="center")
+        t(ax, X(-4), y + h - 0.6, "its own\nspikes", size=3.9, color=INK, ha="right", va="center")
+
+
+def filter_traces(ax, x, y, w, h, fast=4.0, slow=250.0):
+    """Synaptic filters, drawn like the threshold: one input spike train (ticks, bottom) and the current it gives a
+    neuron with a long filter (1.3 s, top row: a slow sum of the past) and one with a short filter (20 ms, middle row:
+    a bump per spike). Each row is scaled to its own height (unit gain: both carry the same mean)."""
+    T = 200
+    spikes = [6, 11, 16, 21, 26, 52, 68, 73, 78]
+    X = lambda k: x + w * k / T
+    rows = ((slow, y + h * 0.42, y + 0.3, LSNN_D, "1.3 s: holds the past"),
+            (fast, y + h - 2.0, y + h * 0.52, LSNN, "20 ms:\neach spike"))
+    for tau, base, top, col, lab in rows:
+        a, i, tr = np.exp(-1 / tau), 0.0, np.zeros(T)
+        for k in range(T):
+            i = a * i + (1 - a) * (k in spikes)
+            tr[k] = i
+        tr = tr / tr.max()
+        ax.plot([X(0), X(T)], [base, base], color=FAINT, lw=0.4, zorder=7)
+        ax.plot([X(k) for k in range(T)], base - (base - top) * tr, color=col, lw=0.9, zorder=8)
+        t(ax, X(T), base - 0.4, lab, size=3.9, color=col, ha="right", va="bottom")
+    for s_ in spikes:
+        ax.plot([X(s_)] * 2, [y + h, y + h - 1.2], color=INK, lw=0.6, zorder=8)
+    t(ax, X(T), y + h - 0.6, "input spikes", size=3.9, color=INK, ha="right", va="center")
 
 
 def filter_kernels(ax, x, y, w, h, taus=(0.02, 0.1, 0.4, 1.3)):

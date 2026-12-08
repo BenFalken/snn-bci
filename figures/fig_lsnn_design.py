@@ -163,9 +163,7 @@ def core_box(ax, x, y, w, h):
         elif k == 2:
             di.threshold_trace(ax, gx + 3.0, gy + 0.6, pw * 0.62 - 3.0, gh - 2.2, label=True)
         else:
-            di.filter_kernels(ax, gx, gy + 0.6, pw * 0.62, gh - 2.2)
-            txt(ax, gx + 2.2, gy + gh - 4.4, "20 ms", size=4.2, color=LSNN_D, va="bottom")
-            txt(ax, gx + pw * 0.62, gy + gh * 0.36, "1.3 s", size=4.2, color=LSNN_D, ha="right", va="bottom")
+            di.filter_traces(ax, gx, gy + 0.6, pw * 0.62, gh - 2.2)
 
 
 COLS = [
