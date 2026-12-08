@@ -26,10 +26,7 @@ COMPARISONS = [  # (experiment, metric, group or None for all, decoder a, decode
     ("motor1", "cc", None, "speck", "lstm"), ("motor1", "cc", None, "speck", "wf"),
     ("motor1", "cc", None, "speck", "kf"),
     ("motor2", "cc", None, "lsnn", "qrnn"), ("motor2", "cc", None, "speck", "lstm"), ("motor2", "cc", None, "speck", "qrnn"),
-    # word identification (collect_audio_intelligibility.py; per utterance, mean over seeds): MEAN difference, as most
-    # utterances tie (both right or both wrong)
-    ("audio", "word_id", None, "lsnn", "gru"), ("audio", "word_id", None, "speck", "gru"),
-    ("audio", "word_id", None, "speck", "lsnn"), ("audio", "word_id", None, "speck", "wf"),
+    # (word identification dropped with Supplementary Note 4, 2026-12-08: the paper reports mel-band correlation only)
     ("audio", "band_r", None, "lsnn", "wf"), ("audio", "band_r", None, "lsnn", "lstm"), ("audio", "band_r", None, "lsnn", "gru"),
     ("audio", "band_r", None, "speck", "wf"), ("audio", "band_r", None, "speck", "speck_float"),
     ("speech", "per", None, "lsnn", "paper_rnn"), ("speech", "per", None, "lsnn", "lstm"),
@@ -48,8 +45,7 @@ TABLES = {
     "motor": [("Motor (I), velocity correlation, 45 sessions", lambda e, m, a, b: e == "motor1"),
               ("Motor (II), velocity correlation, 4 sessions (too few for a test)", lambda e, m, a, b: e == "motor2")],
     "audio": [("Mel-band correlation (the reference paper's metric), 70 utterances",
-               lambda e, m, a, b: e == "audio" and m == "band_r" and b != "speck_float"),
-              ("Word identification, 72 utterances (mean difference)", lambda e, m, a, b: e == "audio" and m == "word_id")],
+               lambda e, m, a, b: e == "audio" and m == "band_r" and b != "speck_float")],
     "speech": [("Phoneme error, greedy decoding, 600 sentences",
                 lambda e, m, a, b: e == "speech" and not a.endswith("_lm") and b != "speck_float"),
                ("Phoneme error, both decoders with the 5-gram", lambda e, m, a, b: e == "speech" and a.endswith("_lm") and b.endswith("_lm")),

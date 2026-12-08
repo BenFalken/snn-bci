@@ -111,11 +111,7 @@ def main():
     for d, k in (("gru", "GRU"), ("lstm", "LSTM"), ("speck", "Speck"), ("lsnn", "LSNN"), ("wf", "WF"),
                  ("truth", "Truth"), ("loudness_only", "Loud")):
         M[f"AudWid{k}"] = f"{100 * ps.loc[d, 'w']:.0f}"
-    for (x, y), k in ((("lsnn", "gru"), "LSNNvGRU"), (("speck", "lsnn"), "SpeckvLSNN")):
-        r = st[("word_id", x, y)]
-        M[f"AudWid{k}Diff"], M[f"AudWid{k}P"] = f"{r['median_difference']:+.2f}".replace("-", "$-$"), pval(r["p"])
-    checks.append(("LSNN matches the chip network on word ID (text: 'matches the Speck SNN')",
-                   st[("word_id", "speck", "lsnn")]["p"] >= 0.05, pval(st[("word_id", "speck", "lsnn")]["p"])))
+    # (word-ID paired tests dropped with Supplementary Note 4, 2026-12-08; the paper reports mel-band correlation only)
     mg = it.groupby("lane").margin.mean()
     checks.append(("LSNN less word-specific than the GRU (Note 4: 'its output is generic')", mg["lsnn"] < mg["gru"],
                    mg[["truth", "gru", "lstm", "speck", "lsnn"]].round(3).to_dict()))
