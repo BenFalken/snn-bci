@@ -141,6 +141,8 @@ def speech_rows():
 
 
 LATENCY = DL / "results_latency_all"                     # 2026-12-04: the fresh Speck-laptop run (speck_latency_all.zip)
+# 2026-12-08: the same bundle's Motor (I) step, rerun with the laptop's data (its power, idle and rails; fidelity stays MOTOR_SPECK)
+MOTOR1_POWER = DL / "results_latency_all_new/motor1/motor/final_v3_soft"
 WAIT_SWEEP = DL / "results_wait_sweep"                   # 2026-12-03: the host wait swept on training data
 STEPS_PER_OUTPUT = {"motor": 1, "motor_loco": 1, "motor2": 1, "audio": 10, "speech": 4}
 # The chip's own processing time per output, which the devkit's 10 ms USB delivery cycle hides (Supplementary Note 10),
@@ -170,7 +172,7 @@ def efficiency():
     """Time and energy per output of every decoder (data/final_efficiency.csv), from the fresh laptop run (LATENCY):
     the CPU decoders by chip/final_bench.py (two runs, averaged; RAPL, idle subtracted), the Speck SNN on the devkit at
     the 3 ms wait the fidelity runs used, with its idle power (network loaded, no input) and power per rail. Motor (I)'s
-    chip numbers are its 2026-11-27 soft-reset run (no idle or rails recorded) until its rerun arrives."""
+    chip numbers come from the same bundle's Motor (I) step, run 2026-12-08 (MOTOR1_POWER), with idle and rails."""
     runs = sorted((LATENCY / "bench").glob("final_bench_run*.json"))
     R = [json.load(open(f))["results"] for f in runs]
     B = {k: {**R[0][k], **{q: float(np.mean([r[k][q] for r in R if k in r]))
@@ -188,9 +190,12 @@ def efficiency():
     # the Speck SNN on the devkit: (loop ms per output, chip uJ per output, mean mW, idle mW, rails, source)
     chips = {}
     for subj, exp in (("indy", "motor"), ("loco", "motor_loco")):
-        e = json.load(open(MOTOR_SPECK / subj / "efficiency_summary.json"))["laptop"]["speck"]
-        chips[exp] = (1e3 * e["latency_s"], 1e6 * e["energy_j"], 1e3 * e["power_w"], np.nan, None,
-                      "2026-11-27 soft-reset run")
+        e = json.load(open(MOTOR1_POWER / subj / "efficiency_summary.json"))["laptop"]["speck"]
+        ch = [v["speck"]["chip"] for v in json.load(open(MOTOR1_POWER / subj / "combined_metrics.json")).values()]
+        chips[exp] = (1e3 * e["latency_s"], 1e6 * e["energy_j"], 1e3 * e["power_w"],
+                      float(np.mean([c["idle"]["total_mw"] for c in ch])),
+                      {k: float(np.mean([c["power_rails_mw"][k] for c in ch])) for k in ch[0]["power_rails_mw"]},
+                      "2026-12-08 latency run (Motor I step)")
     jv = [json.load(open(f)) for f in sorted((LATENCY / "motor2").glob("sub-Jenkins_*.json"))]
     ms, mw = float(np.mean([j["ms_per_step"] for j in jv])), float(np.mean([j["power_mw"] for j in jv]))
     chips["motor2"] = (ms, mw * ms, mw, float(np.mean([j["idle"]["total_mw"] for j in jv])),
