@@ -14,16 +14,16 @@ cp paths.yaml paths.local.yaml                   # then set the roots below to w
 python3 paths.py                                 # lists every root and whether it exists
 ```
 
-The data used for the paper are in the shared Oscar folder `SNN_Speck_Shared/` (copied from the project's scratch
+The data used for the paper are in the shared Oscar folder `SNN_Speck_Shared_FINAL/` (copied from the project's scratch
 space). Point the roots in `paths.local.yaml` at it:
 
 | Root in `paths.local.yaml` | Shared folder | Holds |
 |---|---|---|
-| `oscar_scratch` | `SNN_Speck_Shared/speechBCI_dryad` | speech data (`derived/snnData`), speech runs |
-| `oscar_motor_data` | `SNN_Speck_Shared/bfalkenb/data` | motor datasets, checkpoints, model caches |
-| (job scripts' `ROOT`) | `SNN_Speck_Shared/audio_final20_{Neil,Gomez}`, `audio_final20_data`, `audio_pipeline` | audio data and networks |
-| (ladder) | `SNN_Speck_Shared/ladder_{motor,audio}` | Supplementary Note 2 runs |
-| (sizing) | `SNN_Speck_Shared/speck_memory` | Supplementary Note 1 sweep |
+| `oscar_scratch` | `SNN_Speck_Shared_FINAL/speechBCI_dryad` | speech data (`derived/snnData`), speech runs |
+| `oscar_motor_data` | `SNN_Speck_Shared_FINAL/bfalkenb/data` | motor datasets, checkpoints, model caches |
+| (job scripts' `ROOT`) | `SNN_Speck_Shared_FINAL/audio_final20_{Neil,Gomez}`, `audio_final20_data`, `audio_pipeline` | audio data and networks |
+| (ladder) | `SNN_Speck_Shared_FINAL/ladder_{motor,audio}` | Supplementary Note 2 runs |
+| (sizing) | `SNN_Speck_Shared_FINAL/speck_memory` | Supplementary Note 1 sweep |
 
 On a workstation, `workspace:` is the folder holding the stored results (`final_results/`, `logits_final/`, ...) and
 `auditory_data:` the audio cohorts. Raw-data sources are in the repository README, section 2.
