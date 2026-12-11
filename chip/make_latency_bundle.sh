@@ -12,7 +12,10 @@
 # mua/<session>/{train,test} (fetched from Oscar's motor data), they are packed too; otherwise run.sh motor1 takes the
 # laptop's own speck_per_session/data folder (the same files the final run read).
 #
-# Run ON THE MAC, from a clean checkout:   [MOTOR_DATA=...] bash chip/make_latency_bundle.sh
+# Run ON THE MAC, from a clean checkout:   [MOTOR_DATA=...] [BUNDLE_NAME=...] bash chip/make_latency_bundle.sh
+# 2026-12-11: BUNDLE_NAME=speck_full_validation with MOTOR_DATA = the unpacked speck_per_session.zip's data/ folder
+# builds the self-contained full validation bundle (every experiment's chip results on its full test data). Motor (I)'s
+# test trials are the last 10% of each dataset/bmi/<subj>/mua/<session>_binning.h5, which that folder holds.
 # On the Speck laptop (conda env "speck"), devkit plugged in, nothing else running, sleep disabled:
 #   unzip speck_latency_all.zip && cd speck_latency_all && bash run.sh check && bash run.sh all [MOTOR_DATA]  (~6.5 h)
 # then send back results/ (-> $SNNBCI_WORKSPACE/results_latency_2026_12/; final fidelity results are not touched).
@@ -20,7 +23,8 @@ source "$(cd "$(dirname "$0")" && pwd)/../snnbci_env.sh"
 set -euo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"; DL="$SNNBCI_WORKSPACE"
 [ -z "$(git -C "$REPO" status --porcelain -- chip snndec motor speech audio)" ] || { echo "commit first"; exit 1; }
-T="$(mktemp -d)/speck_latency_all"; mkdir -p "$T/snn-bci" "$T/results"
+NAME="${BUNDLE_NAME:-speck_latency_all}"
+T="$(mktemp -d)/$NAME"; mkdir -p "$T/snn-bci" "$T/results"
 git -C "$REPO" archive HEAD | tar -x -C "$T/snn-bci"
 git -C "$REPO" log -1 --format='%h %s' > "$T/VERSION"
 
@@ -35,7 +39,8 @@ for p in "motor1 speck_deploy_motor_soft" "motor2 speck_deploy_jenkins_soft" "au
 done
 if [ -n "${MOTOR_DATA:-}" ]; then
   for s in indy loco; do
-    [ -n "$(ls "$MOTOR_DATA"/snn_datasets/bmi/$s/mua/*/test 2>/dev/null | head -1)" ] || { echo "no test splits in $MOTOR_DATA ($s)"; exit 1; }
+    [ -n "$(ls "$MOTOR_DATA"/snn_datasets/bmi/$s/mua/*/test 2>/dev/null | head -1)$(ls "$MOTOR_DATA"/dataset/bmi/$s/mua/*_binning.h5 2>/dev/null | head -1)" ] \
+      || { echo "no test data in $MOTOR_DATA ($s): neither mua/*/test splits nor dataset/*_binning.h5"; exit 1; }
   done
   mkdir -p "$T/motor1/data/snn_datasets/bmi"
   rsync -a "$MOTOR_DATA/snn_datasets/bmi/indy" "$MOTOR_DATA/snn_datasets/bmi/loco" "$T/motor1/data/snn_datasets/bmi/"
@@ -98,5 +103,5 @@ esac
 log "done: $what (send back $B/results)"
 RUN
 chmod +x "$T/run.sh"
-(cd "$(dirname "$T")" && rm -f "$DL/speck_latency_all.zip" && zip -qr "$DL/speck_latency_all.zip" speck_latency_all)
-du -h "$DL/speck_latency_all.zip"; cat "$T/VERSION"; echo "bundle: $T"
+(cd "$(dirname "$T")" && rm -f "$DL/$NAME.zip" && zip -qr "$DL/$NAME.zip" "$NAME")
+du -h "$DL/$NAME.zip"; cat "$T/VERSION"; echo "bundle: $T"
