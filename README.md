@@ -71,6 +71,7 @@ fetch from one, set `oscar_user` in `paths.local.yaml`.
 | Speech: LSNN (Slurm) | `speech/scripts/configs/final_lsnn.txt` (command in its header) |
 | Speech: final Speck SNN S3 (V2+C with soft reset, membrane floor -3; Slurm) | `cd speech/scripts && bash submit_r21.sh` (config `speck_r21.txt`, S3_soft_floor3) |
 | Speech: chip run, readout refit, scoring | `speech/scripts/speech_chip.py`, `refit_readout.py`; devkit bundle `bash chip/make_deploy_bundle_speech_s3.sh`; then `figures/final_speech_r21s3.py` (V2+C: `final_speech_v2c.py`) |
+| Validate every chip result on the Speck laptop and redraw the figures | `bash chip/make_latency_bundle.sh` with `BUNDLE_NAME=speck_full_validation MOTOR_DATA=...` -> run on the laptop -> `python3 chip/validate_full.py results/`; step by step in `docs/speck_validation.md` |
 | Speech: phoneme 5-gram on saved logits (the reported speech results) | `python3 speech/scripts/ngram_lm.py --logits X_logits.npz --data-dir snnData --keys perTrialPER_final_v2c.json --order 5 --beam 32 --out X.json` |
 | Speech: comparison with the paper RNN | `speech/analysis/run_compare.sbatch` (`LM_DIR=none`: no language model needed) |
 | Each final Speck SNN on a devkit | `chip/make_deploy_bundle_{audio,motor_soft,jenkins_soft,speech_s3}.sh` (self-contained bundles; superseded ones in `chip/rounds/`) |
