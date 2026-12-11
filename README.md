@@ -58,6 +58,8 @@ fetch from one, set `oscar_user` in `paths.local.yaml`.
 
 ## 4. Reproduce
 
+A condensed walk-through from the data to every model, result, figure and video: `docs/REPRODUCE.md`.
+
 | What | Command |
 |---|---|
 | Paper figures and tables, from stored results | `cd figures && python3 collect_four.py && python3 collect_final.py && python3 collect_speck_ops.py && python3 fig_results.py` |
@@ -76,7 +78,7 @@ fetch from one, set `oscar_user` in `paths.local.yaml`.
 | Speech: comparison with the paper RNN | `speech/analysis/run_compare.sbatch` (`LM_DIR=none`: no language model needed) |
 | Each final Speck SNN on a devkit | `chip/make_deploy_bundle_{audio,motor_soft,jenkins_soft,speech_s3}.sh` (self-contained bundles; superseded ones in `chip/rounds/`) |
 | Motor I: the Speck SNNs' linear readout, fitted to the chip model on training trials (Slurm), applied to the chip's test spikes | `sbatch chip/motor1_soft_refit.sbatch`; then `python3 chip/motor1_apply_refit.py` |
-| Component ladder (Supplementary Note 7) | `ladder/README.md` |
+| Component ladder (Supplementary Note 2) | `ladder/README.md` |
 | Supplementary videos | `figures/video_motor.py` (Videos 1, 2), `video_audio_words.py` (Videos 3, 4 and 6; commands in its header), `video_speech.py` (Video 5) |
 | Parity check | `python3 tests/test_parity.py` |
 
