@@ -92,10 +92,10 @@ ANN_OL_TIME = 0.252   # ANN step = WDW_TIME - ANN_OL_TIME = 4 ms
 ANN_STEP_MS = 4.0
 SNN_OL_TIME = 0.0
 
-# Wiener filter. 15 taps as in the reference paper. HKM sessions have 192
-# channels, and 15 taps there exhausts memory, so they use 8.
+# Wiener filter. 15 taps as in the reference paper, for every subject. (The full
+# 192-channel HKM sets once used 8, as 15 exhausted memory there.)
 WF_TAP = 15
-WF_TAP_HKM = 8
+WF_TAP_HKM = 15   # 2026-12-12: was 8 (a holdover from the 192-channel set); jenkins_m1 has 96 channels
 WF_REG_TYPE = "l2"
 WF_REG_ALPHA = 1.0    # not cross-validated
 
