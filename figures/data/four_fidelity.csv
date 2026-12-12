@@ -631,8 +631,8 @@ motor1,loco,loco_20170302_02,speck,cc,0.5724827666249025
 motor1,loco,loco_20170302_02,speck,rmse,20.31359238766686
 motor2,jenkins_m1,sub-Jenkins_ses-20090912_behavior+ecephys,kf,cc,0.5922990864565549
 motor2,jenkins_m1,sub-Jenkins_ses-20090912_behavior+ecephys,kf,rmse,167.77649251041404
-motor2,jenkins_m1,sub-Jenkins_ses-20090912_behavior+ecephys,wf,cc,0.6251224952769687
-motor2,jenkins_m1,sub-Jenkins_ses-20090912_behavior+ecephys,wf,rmse,107.73578964426314
+motor2,jenkins_m1,sub-Jenkins_ses-20090912_behavior+ecephys,wf,cc,0.6522982601148432
+motor2,jenkins_m1,sub-Jenkins_ses-20090912_behavior+ecephys,wf,rmse,104.50687049920427
 motor2,jenkins_m1,sub-Jenkins_ses-20090912_behavior+ecephys,lstm,cc,0.8964951460629715
 motor2,jenkins_m1,sub-Jenkins_ses-20090912_behavior+ecephys,lstm,rmse,60.911537170410156
 motor2,jenkins_m1,sub-Jenkins_ses-20090912_behavior+ecephys,qrnn,cc,0.9092779887041664
@@ -643,8 +643,8 @@ motor2,jenkins_m1,sub-Jenkins_ses-20090912_behavior+ecephys,speck,cc,0.920233772
 motor2,jenkins_m1,sub-Jenkins_ses-20090912_behavior+ecephys,speck,rmse,51.54227420002998
 motor2,jenkins_m1,sub-Jenkins_ses-20090916_behavior+ecephys,kf,cc,0.5545600957158684
 motor2,jenkins_m1,sub-Jenkins_ses-20090916_behavior+ecephys,kf,rmse,186.6274952752546
-motor2,jenkins_m1,sub-Jenkins_ses-20090916_behavior+ecephys,wf,cc,0.6085417203365526
-motor2,jenkins_m1,sub-Jenkins_ses-20090916_behavior+ecephys,wf,rmse,111.37659609872131
+motor2,jenkins_m1,sub-Jenkins_ses-20090916_behavior+ecephys,wf,cc,0.6370348591160315
+motor2,jenkins_m1,sub-Jenkins_ses-20090916_behavior+ecephys,wf,rmse,108.25238882961716
 motor2,jenkins_m1,sub-Jenkins_ses-20090916_behavior+ecephys,lstm,cc,0.8936071458511579
 motor2,jenkins_m1,sub-Jenkins_ses-20090916_behavior+ecephys,lstm,rmse,62.42033386230469
 motor2,jenkins_m1,sub-Jenkins_ses-20090916_behavior+ecephys,qrnn,cc,0.9082023601445863
@@ -655,8 +655,8 @@ motor2,jenkins_m1,sub-Jenkins_ses-20090916_behavior+ecephys,speck,cc,0.923859101
 motor2,jenkins_m1,sub-Jenkins_ses-20090916_behavior+ecephys,speck,rmse,51.53299399699696
 motor2,jenkins_m1,sub-Jenkins_ses-20090918_behavior+ecephys,kf,cc,0.532635646116483
 motor2,jenkins_m1,sub-Jenkins_ses-20090918_behavior+ecephys,kf,rmse,189.87607614137914
-motor2,jenkins_m1,sub-Jenkins_ses-20090918_behavior+ecephys,wf,cc,0.5830415931939386
-motor2,jenkins_m1,sub-Jenkins_ses-20090918_behavior+ecephys,wf,rmse,118.30773286809179
+motor2,jenkins_m1,sub-Jenkins_ses-20090918_behavior+ecephys,wf,cc,0.6118023741879017
+motor2,jenkins_m1,sub-Jenkins_ses-20090918_behavior+ecephys,wf,rmse,115.18163793124344
 motor2,jenkins_m1,sub-Jenkins_ses-20090918_behavior+ecephys,lstm,cc,0.8394182457426034
 motor2,jenkins_m1,sub-Jenkins_ses-20090918_behavior+ecephys,lstm,rmse,78.95706176757812
 motor2,jenkins_m1,sub-Jenkins_ses-20090918_behavior+ecephys,qrnn,cc,0.8831227082126316
@@ -667,8 +667,8 @@ motor2,jenkins_m1,sub-Jenkins_ses-20090918_behavior+ecephys,speck,cc,0.904266830
 motor2,jenkins_m1,sub-Jenkins_ses-20090918_behavior+ecephys,speck,rmse,59.59684931990957
 motor2,jenkins_m1,sub-Jenkins_ses-20090923_behavior+ecephys,kf,cc,0.5737235460842973
 motor2,jenkins_m1,sub-Jenkins_ses-20090923_behavior+ecephys,kf,rmse,177.02198867161624
-motor2,jenkins_m1,sub-Jenkins_ses-20090923_behavior+ecephys,wf,cc,0.5974710958685983
-motor2,jenkins_m1,sub-Jenkins_ses-20090923_behavior+ecephys,wf,rmse,110.79981155424349
+motor2,jenkins_m1,sub-Jenkins_ses-20090923_behavior+ecephys,wf,cc,0.6206059881878672
+motor2,jenkins_m1,sub-Jenkins_ses-20090923_behavior+ecephys,wf,rmse,108.28395593636405
 motor2,jenkins_m1,sub-Jenkins_ses-20090923_behavior+ecephys,lstm,cc,0.8759394819058176
 motor2,jenkins_m1,sub-Jenkins_ses-20090923_behavior+ecephys,lstm,rmse,66.45465087890625
 motor2,jenkins_m1,sub-Jenkins_ses-20090923_behavior+ecephys,qrnn,cc,0.8978501892572626
