@@ -1,0 +1,12 @@
+# EXPLORATORY (2026-12-11): relaxing the input limit on the FINAL audio Speck recipe (F20_FS3: 4 ms input, soft reset,
+# floor -3, frame-to-frame loss 1), 20-word cohort, both monkeys, 3 seeds. Compared with F20_FS3 (48 ch x 9 delays,
+# 432 inputs, 128-256-256) in the chip model with the refitted readout. Run by audio/speck/rounds/relax_audio.sh.
+#   X96D9  all 96 channels at FS3's 9 delays = 864 inputs, 192-384-256 (~2.2x the chip's weight memory; does not map)
+#   X96D5  all 96 channels at the 5 central delays [6..10] = 480 inputs, 128-256-256 (maps onto Speck2f)
+# name | config | --set overrides
+X96D9_s1337 | audio_speck | data.features=features_4ms_counts.npy model.input.encoding=fine model.layers.reset=soft model.layers.min_vmem=-3 model.input.n_delays=0 model.readout.stages=1 train.deriv_weight=1.0 model.input.n_channels=96 model.input.delays=[0,4,6,7,8,9,10,12,16] model.layers.hidden=[192,384,256] train.seed=1337
+X96D5_s1337 | audio_speck | data.features=features_4ms_counts.npy model.input.encoding=fine model.layers.reset=soft model.layers.min_vmem=-3 model.input.n_delays=0 model.readout.stages=1 train.deriv_weight=1.0 model.input.n_channels=96 model.input.delays=[6,7,8,9,10] train.seed=1337
+X96D9_s11 | audio_speck | data.features=features_4ms_counts.npy model.input.encoding=fine model.layers.reset=soft model.layers.min_vmem=-3 model.input.n_delays=0 model.readout.stages=1 train.deriv_weight=1.0 model.input.n_channels=96 model.input.delays=[0,4,6,7,8,9,10,12,16] model.layers.hidden=[192,384,256] train.seed=11
+X96D5_s11 | audio_speck | data.features=features_4ms_counts.npy model.input.encoding=fine model.layers.reset=soft model.layers.min_vmem=-3 model.input.n_delays=0 model.readout.stages=1 train.deriv_weight=1.0 model.input.n_channels=96 model.input.delays=[6,7,8,9,10] train.seed=11
+X96D9_s99 | audio_speck | data.features=features_4ms_counts.npy model.input.encoding=fine model.layers.reset=soft model.layers.min_vmem=-3 model.input.n_delays=0 model.readout.stages=1 train.deriv_weight=1.0 model.input.n_channels=96 model.input.delays=[0,4,6,7,8,9,10,12,16] model.layers.hidden=[192,384,256] train.seed=99
+X96D5_s99 | audio_speck | data.features=features_4ms_counts.npy model.input.encoding=fine model.layers.reset=soft model.layers.min_vmem=-3 model.input.n_delays=0 model.readout.stages=1 train.deriv_weight=1.0 model.input.n_channels=96 model.input.delays=[6,7,8,9,10] train.seed=99

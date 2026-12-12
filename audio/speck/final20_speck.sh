@@ -11,7 +11,7 @@ set -o pipefail
 SD=$(cd "$(dirname "$0")/../.." && pwd); cd "$SD"
 AD=$SNNBCI_AUDITORY_DATA; COH=${COH:-ALLWORDS_VOCAB20_DAYNORM}; TAG=${TAG:-final20}
 OUT=$SNNBCI_WORKSPACE/final_results/audio_${TAG}; mkdir -p "$OUT"
-LIST=audio/speck/runs_final20_speck.txt
+LIST=${LIST:-audio/speck/runs_final20_speck.txt}
 for m in ${MONKEYS:-Neil Gomez}; do
   echo "[train start] $m $(date +%H:%M)"
   DATA=$AD/$m/aSTG/$COH/pipeline ROOT=$SNNBCI_SNN_RUNS/audio_${TAG}_$m P=${P:-3} THREADS=${THREADS:-2} \
